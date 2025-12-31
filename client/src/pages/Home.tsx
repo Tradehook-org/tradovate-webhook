@@ -118,9 +118,9 @@ export default function Home() {
                 </Button>
               </Link>
             ) : (
-              <Link href="/register">
+              <Link href="/login">
                 <Button size="lg" className="w-full sm:w-auto">
-                  Get Started Free
+                  Sign In with Tradovate
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
@@ -265,9 +265,9 @@ export default function Home() {
                 </Button>
               </Link>
             ) : (
-              <Link href="/register">
+              <Link href="/login">
                 <Button size="lg">
-                  Get Started Now
+                  Sign In with Tradovate
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
