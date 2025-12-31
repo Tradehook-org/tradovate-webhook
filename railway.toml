@@ -2,6 +2,10 @@
 builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
+[build.args]
+VITE_APP_ID = "${{VITE_APP_ID}}"
+VITE_OAUTH_PORTAL_URL = "${{VITE_OAUTH_PORTAL_URL}}"
+
 [deploy]
 startCommand = "node dist/index.js"
 healthcheckPath = "/api/webhook/health"

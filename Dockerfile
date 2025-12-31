@@ -21,11 +21,16 @@ RUN pnpm install --frozen-lockfile
 # Copy source code
 COPY . .
 
+# Build arguments for VITE environment variables (needed at build time)
+ARG VITE_APP_ID=tradovate-webhook-app
+ARG VITE_OAUTH_PORTAL_URL=https://manus.im
+
+# Set environment variables for the build
+ENV VITE_APP_ID=$VITE_APP_ID
+ENV VITE_OAUTH_PORTAL_URL=$VITE_OAUTH_PORTAL_URL
+
 # Build the application
 RUN pnpm build
-
-# Debug: List the dist directory structure
-RUN ls -la /app/dist/ && ls -la /app/dist/public/ || true
 
 # ============================================
 # Stage 2: Production Stage
