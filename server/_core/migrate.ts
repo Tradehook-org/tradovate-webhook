@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import * as schema from "../../drizzle/schema";
 
 /**
  * Run database migrations on startup
@@ -15,64 +16,222 @@ export async function runMigrations() {
     const db = drizzle(process.env.DATABASE_URL);
     console.log("[Migration] Running database migrations...");
 
-    // Add passwordHash column if it doesn't exist
-    try {
-      await db.execute(sql`
-        ALTER TABLE users 
-        ADD COLUMN IF NOT EXISTS passwordHash TEXT NULL
-      `);
-      console.log("[Migration] Added passwordHash column (or already exists)");
-    } catch (error: any) {
-      // MySQL doesn't support IF NOT EXISTS for columns, so we check differently
-      if (error.code === 'ER_DUP_FIELDNAME') {
-        console.log("[Migration] passwordHash column already exists");
-      } else {
-        // Try alternative approach for MySQL
-        try {
-          // Check if column exists
-          const result = await db.execute(sql`
-            SELECT COLUMN_NAME 
-            FROM INFORMATION_SCHEMA.COLUMNS 
-            WHERE TABLE_SCHEMA = DATABASE() 
-            AND TABLE_NAME = 'users' 
-            AND COLUMN_NAME = 'passwordHash'
-          `);
-          
-          const rows = result[0] as any[];
-          if (!rows || rows.length === 0) {
-            await db.execute(sql`ALTER TABLE users ADD COLUMN passwordHash TEXT NULL`);
-            console.log("[Migration] Added passwordHash column");
-          } else {
-            console.log("[Migration] passwordHash column already exists");
-          }
-        } catch (innerError) {
-          console.warn("[Migration] Could not add passwordHash column:", innerError);
-        }
-      }
-    }
+    // Create users table if it doesn't exist
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS users (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        openId VARCHAR(64) NOT NULL UNIQUE,
+        name TEXT,
+        email VARCHAR(320) UNIQUE,
+        passwordHash TEXT,
+        loginMethod VARCHAR(64) DEFAULT 'local',
+        role ENUM('user', 'admin') DEFAULT 'user' NOT NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL,
+        lastSignedIn TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        twoFactorEnabled BOOLEAN DEFAULT FALSE NOT NULL,
+        twoFactorSecret TEXT,
+        pqPublicKey TEXT,
+        dilithiumPublicKey TEXT
+      )
+    `);
+    console.log("[Migration] users table ready");
 
-    // Add loginMethod column if it doesn't exist
-    try {
-      const result = await db.execute(sql`
-        SELECT COLUMN_NAME 
-        FROM INFORMATION_SCHEMA.COLUMNS 
-        WHERE TABLE_SCHEMA = DATABASE() 
-        AND TABLE_NAME = 'users' 
-        AND COLUMN_NAME = 'loginMethod'
-      `);
-      
-      const rows = result[0] as any[];
-      if (!rows || rows.length === 0) {
-        await db.execute(sql`ALTER TABLE users ADD COLUMN loginMethod VARCHAR(64) DEFAULT 'local'`);
-        console.log("[Migration] Added loginMethod column");
-      } else {
-        console.log("[Migration] loginMethod column already exists");
-      }
-    } catch (error) {
-      console.warn("[Migration] Could not add loginMethod column:", error);
-    }
+    // Create trusted_devices table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS trusted_devices (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        deviceFingerprint VARCHAR(128) NOT NULL,
+        deviceName VARCHAR(255),
+        userAgent TEXT,
+        ipAddress VARCHAR(45),
+        lastUsed TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        isActive BOOLEAN DEFAULT TRUE NOT NULL
+      )
+    `);
+    console.log("[Migration] trusted_devices table ready");
 
-    console.log("[Migration] Database migrations completed");
+    // Create verification_codes table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS verification_codes (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        code VARCHAR(10) NOT NULL,
+        type ENUM('email', 'totp', 'backup') NOT NULL,
+        expiresAt TIMESTAMP NOT NULL,
+        used BOOLEAN DEFAULT FALSE NOT NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] verification_codes table ready");
+
+    // Create tradovate_accounts table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS tradovate_accounts (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        tradovateUserId INT,
+        tradovateAccountId INT,
+        accountName VARCHAR(64),
+        accountSpec VARCHAR(64),
+        environment ENUM('demo', 'live') NOT NULL,
+        encryptedApiKey TEXT,
+        encryptedApiSecret TEXT,
+        encryptedUsername TEXT,
+        encryptedPassword TEXT,
+        encryptedCid TEXT,
+        encryptedSec TEXT,
+        encryptedAccessToken TEXT,
+        encryptedMdAccessToken TEXT,
+        tokenExpiresAt TIMESTAMP NULL,
+        encryptionKeyId VARCHAR(64),
+        encryptionNonce TEXT,
+        isActive BOOLEAN DEFAULT TRUE NOT NULL,
+        lastConnected TIMESTAMP NULL,
+        connectionStatus ENUM('connected', 'disconnected', 'error') DEFAULT 'disconnected',
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] tradovate_accounts table ready");
+
+    // Create ip_whitelist table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS ip_whitelist (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        ipAddress VARCHAR(45) NOT NULL,
+        cidrRange VARCHAR(49),
+        description VARCHAR(255),
+        isActive BOOLEAN DEFAULT TRUE NOT NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] ip_whitelist table ready");
+
+    // Create webhooks table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS webhooks (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        tradovateAccountId INT NOT NULL,
+        webhookToken VARCHAR(64) NOT NULL UNIQUE,
+        strategyName VARCHAR(128) NOT NULL,
+        strategyDescription TEXT,
+        symbolOverride VARCHAR(32),
+        defaultQuantity INT DEFAULT 1,
+        useAlertQuantity BOOLEAN DEFAULT TRUE NOT NULL,
+        maxQuantity INT,
+        orderType ENUM('market', 'limit', 'stop', 'stop_limit') DEFAULT 'market',
+        requireIpWhitelist BOOLEAN DEFAULT FALSE NOT NULL,
+        requireSignature BOOLEAN DEFAULT FALSE NOT NULL,
+        webhookSignatureKey TEXT,
+        isActive BOOLEAN DEFAULT TRUE NOT NULL,
+        totalExecutions INT DEFAULT 0,
+        successfulExecutions INT DEFAULT 0,
+        failedExecutions INT DEFAULT 0,
+        lastExecutedAt TIMESTAMP NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] webhooks table ready");
+
+    // Create trade_executions table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS trade_executions (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        webhookId INT NOT NULL,
+        userId INT NOT NULL,
+        tradovateAccountId INT NOT NULL,
+        rawPayload TEXT,
+        ticker VARCHAR(32),
+        action ENUM('buy', 'sell'),
+        sentiment VARCHAR(32),
+        quantity INT,
+        alertPrice TEXT,
+        alertTime VARCHAR(64),
+        tradovateOrderId BIGINT,
+        tradovateSymbol VARCHAR(32),
+        orderType VARCHAR(32),
+        orderStatus VARCHAR(32),
+        filledQuantity INT,
+        filledPrice TEXT,
+        executionStatus ENUM('pending', 'sent', 'filled', 'rejected', 'error') DEFAULT 'pending',
+        errorMessage TEXT,
+        sourceIp VARCHAR(45),
+        signatureValid BOOLEAN,
+        receivedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        sentToTradovateAt TIMESTAMP NULL,
+        completedAt TIMESTAMP NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] trade_executions table ready");
+
+    // Create encryption_keys table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS encryption_keys (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        keyId VARCHAR(64) NOT NULL UNIQUE,
+        algorithm ENUM('kyber512', 'kyber768', 'kyber1024', 'dilithium2', 'dilithium3', 'dilithium5') NOT NULL,
+        encryptedPrivateKey TEXT,
+        publicKey TEXT,
+        purpose ENUM('encryption', 'signing') NOT NULL,
+        isActive BOOLEAN DEFAULT TRUE NOT NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        expiresAt TIMESTAMP NULL,
+        rotatedAt TIMESTAMP NULL
+      )
+    `);
+    console.log("[Migration] encryption_keys table ready");
+
+    // Create audit_logs table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT,
+        eventType ENUM(
+          'login', 'logout', 'login_failed',
+          '2fa_enabled', '2fa_disabled', '2fa_verified', '2fa_failed',
+          'device_trusted', 'device_removed',
+          'account_connected', 'account_disconnected',
+          'webhook_created', 'webhook_deleted', 'webhook_executed',
+          'ip_whitelisted', 'ip_removed',
+          'trade_placed', 'trade_failed',
+          'key_rotated', 'settings_changed'
+        ) NOT NULL,
+        description TEXT,
+        metadata JSON,
+        ipAddress VARCHAR(45),
+        userAgent TEXT,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] audit_logs table ready");
+
+    // Create security_settings table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS security_settings (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL UNIQUE,
+        enforceIpWhitelist BOOLEAN DEFAULT FALSE NOT NULL,
+        allowTradingViewIps BOOLEAN DEFAULT TRUE NOT NULL,
+        require2faForTrades BOOLEAN DEFAULT FALSE NOT NULL,
+        require2faForSettings BOOLEAN DEFAULT TRUE NOT NULL,
+        sessionTimeoutMinutes INT DEFAULT 60,
+        notifyOnTrade BOOLEAN DEFAULT TRUE NOT NULL,
+        notifyOnLogin BOOLEAN DEFAULT TRUE NOT NULL,
+        notifyOnError BOOLEAN DEFAULT TRUE NOT NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] security_settings table ready");
+
+    console.log("[Migration] All database migrations completed successfully");
   } catch (error) {
     console.error("[Migration] Failed to run migrations:", error);
     // Don't throw - let the app continue even if migrations fail
