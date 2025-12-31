@@ -129,7 +129,7 @@ export default function Login() {
             <CardDescription className="text-center">
               {needsVerification 
                 ? "Enter the verification code sent to your email"
-                : "Sign in with your Tradovate credentials"
+                : "Sign in with your Tradovate account"
               }
             </CardDescription>
           </CardHeader>
@@ -190,12 +190,12 @@ export default function Login() {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="password">API Password</Label>
+                  <Label htmlFor="password">Password</Label>
                   <div className="relative">
                     <Input
                       id="password"
                       type={showPassword ? "text" : "password"}
-                      placeholder="Enter your dedicated API password"
+                      placeholder="Enter your Tradovate password"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                       required
@@ -216,7 +216,7 @@ export default function Login() {
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Use the dedicated API password from Tradovate, NOT your regular login password
+                    Use the same password you use to log into Tradovate Trader
                   </p>
                 </div>
 
@@ -279,20 +279,17 @@ export default function Login() {
                 <div className="flex items-start gap-2">
                   <Info className="h-4 w-4 text-primary mt-0.5" />
                   <div>
-                    <h3 className="text-sm font-medium text-primary mb-2">Need API credentials?</h3>
-                    <ol className="text-xs text-muted-foreground space-y-1 list-decimal list-inside">
-                      <li>Open Tradovate Trader application</li>
-                      <li>Go to Settings → API Access</li>
-                      <li>Set a dedicated API password</li>
-                      <li>Use your Tradovate username and API password here</li>
-                    </ol>
+                    <h3 className="text-sm font-medium text-primary mb-2">Don't have a Tradovate account?</h3>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      Sign up for a free demo account to practice trading with simulated funds.
+                    </p>
                     <a 
                       href="https://trader.tradovate.com" 
                       target="_blank" 
                       rel="noopener noreferrer"
-                      className="text-xs text-primary hover:underline mt-2 inline-block"
+                      className="text-xs text-primary hover:underline inline-block"
                     >
-                      Open Tradovate Trader →
+                      Create Tradovate Account →
                     </a>
                   </div>
                 </div>
@@ -312,4 +309,3 @@ export default function Login() {
     </div>
   );
 }
-// Build trigger: 1767222841
