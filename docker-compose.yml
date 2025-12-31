@@ -1,0 +1,79 @@
+# Tradovate Webhook Platform - Docker Compose Configuration
+# 
+# Usage:
+#   1. Copy .env.example to .env and fill in your values
+#   2. Run: docker-compose up -d
+#   3. Access the application at http://localhost:3000
+#
+# For production, consider using:
+#   - A reverse proxy (nginx, traefik) for SSL termination
+#   - External managed database (AWS RDS, PlanetScale, etc.)
+#   - Container orchestration (Kubernetes, ECS, etc.)
+
+version: '3.8'
+
+services:
+  # Main Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tradovate-webhook
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - VITE_APP_ID=${VITE_APP_ID}
+      - OAUTH_SERVER_URL=${OAUTH_SERVER_URL}
+      - VITE_OAUTH_PORTAL_URL=${VITE_OAUTH_PORTAL_URL}
+      - OWNER_OPEN_ID=${OWNER_OPEN_ID}
+      - OWNER_NAME=${OWNER_NAME}
+      - BUILT_IN_FORGE_API_URL=${BUILT_IN_FORGE_API_URL}
+      - BUILT_IN_FORGE_API_KEY=${BUILT_IN_FORGE_API_KEY}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/webhook/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - tradovate-network
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # MySQL Database (for local development/testing)
+  # For production, use a managed database service
+  db:
+    image: mysql:8.0
+    container_name: tradovate-db
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD:-rootpassword}
+      - MYSQL_DATABASE=${DB_NAME:-tradovate_webhook}
+      - MYSQL_USER=${DB_USER:-tradovate}
+      - MYSQL_PASSWORD=${DB_PASSWORD:-tradovatepassword}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - tradovate-network
+
+networks:
+  tradovate-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
