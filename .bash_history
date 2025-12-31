@@ -175,3 +175,29 @@ source /home/ubuntu/.user_env && cd . && ps aux | grep "node dist/index.js" | gr
 source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git status 2>&1 | head -5
 source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git init && git config user.email "deploy@tradovate-webhook.app" && git config user.name "Tradovate Webhook Deploy"
 source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add . && git commit -m "Initial commit: Tradovate Webhook Platform with Railway deployment config"
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote add origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git 2>/dev/null || git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git push -u origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push -u origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add Dockerfile && git commit -m "Fix Dockerfile: correct build output path (dist/public instead of client/dist)"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -15
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add server/_core/vite.ts && git commit -m "Fix: Use dynamic import for vite to avoid production dependency issue"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -10
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && export NODE_ENV=production && timeout 5 node dist/index.js 2>&1 || true
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Fix: Mark vite as external in esbuild to prevent production import errors"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add Dockerfile railway.toml && git commit -m "Fix: Pass VITE environment variables at build time via Docker ARGs"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
