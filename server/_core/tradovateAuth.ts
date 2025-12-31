@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { sign } from "jsonwebtoken";
+import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env";
 import { upsertUser, getUserByOpenId } from "../db";
 
@@ -12,6 +12,9 @@ const TRADOVATE_LIVE_URL = "https://live.tradovateapi.com/v1";
 // Your App's API credentials (from environment variables)
 const TRADOVATE_CID = process.env.TRADOVATE_CID || "9176";
 const TRADOVATE_SECRET = process.env.TRADOVATE_SECRET || "2e11926c-af88-4894-831d-c30cabfed134";
+
+// JWT secret as Uint8Array for jose
+const getJwtSecret = () => new TextEncoder().encode(ENV.jwtSecret);
 
 interface TradovateAuthResponse {
   accessToken?: string;
@@ -118,6 +121,30 @@ async function getTradovateAccounts(
 }
 
 /**
+ * Create a signed JWT token using jose
+ */
+async function createSessionToken(payload: Record<string, any>): Promise<string> {
+  const token = await new SignJWT(payload)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(getJwtSecret());
+  return token;
+}
+
+/**
+ * Verify a JWT token using jose
+ */
+async function verifySessionToken(token: string): Promise<Record<string, any> | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecret());
+    return payload as Record<string, any>;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Login endpoint - authenticates user with Tradovate
  */
 router.post("/login", async (req, res) => {
@@ -175,17 +202,13 @@ router.post("/login", async (req, res) => {
     }
 
     // Create JWT session token
-    const sessionToken = sign(
-      {
-        openId,
-        appId: ENV.appId,
-        name: tradovateData.name || username,
-        tradovateUserId: tradovateData.userId,
-        environment,
-      },
-      ENV.jwtSecret,
-      { expiresIn: "7d" }
-    );
+    const sessionToken = await createSessionToken({
+      openId,
+      appId: ENV.appId,
+      name: tradovateData.name || username,
+      tradovateUserId: tradovateData.userId,
+      environment,
+    });
 
     // Set session cookie
     res.cookie("app_session_id", sessionToken, {
@@ -274,17 +297,13 @@ router.post("/verify-device", async (req, res) => {
         loginMethod: "tradovate",
       });
 
-      const sessionToken = sign(
-        {
-          openId,
-          appId: ENV.appId,
-          name: data.name || username,
-          tradovateUserId: data.userId,
-          environment,
-        },
-        ENV.jwtSecret,
-        { expiresIn: "7d" }
-      );
+      const sessionToken = await createSessionToken({
+        openId,
+        appId: ENV.appId,
+        name: data.name || username,
+        tradovateUserId: data.userId,
+        environment,
+      });
 
       res.cookie("app_session_id", sessionToken, {
         httpOnly: true,
@@ -333,10 +352,13 @@ router.get("/session", async (req, res) => {
       return res.json({ authenticated: false });
     }
 
-    const { verify } = await import("jsonwebtoken");
-    const decoded = verify(token, ENV.jwtSecret) as any;
+    const decoded = await verifySessionToken(token);
     
-    const user = await getUserByOpenId(decoded.openId);
+    if (!decoded) {
+      return res.json({ authenticated: false });
+    }
+    
+    const user = await getUserByOpenId(decoded.openId as string);
     
     if (!user) {
       return res.json({ authenticated: false });
