@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Shield, Loader2, ArrowLeft, Eye, EyeOff, AlertCircle, Info } from "lucide-react";
+import { Shield, Loader2, ArrowLeft, Eye, EyeOff, AlertCircle, Info, Clock } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 
@@ -20,6 +20,8 @@ export default function Login() {
   const [needsVerification, setNeedsVerification] = useState(false);
   const [verificationCode, setVerificationCode] = useState("");
   const [pTicket, setPTicket] = useState("");
+  const [deviceId, setDeviceId] = useState("");
+  const [waitTime, setWaitTime] = useState(0);
   
   const [formData, setFormData] = useState({
     username: "",
@@ -42,8 +44,19 @@ export default function Login() {
           username: formData.username,
           password: formData.password,
           environment,
+          pTicket: pTicket || undefined,
+          deviceId: deviceId || undefined,
         }),
       });
+
+      // Handle non-JSON responses
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        const text = await response.text();
+        console.error("Non-JSON response:", text.substring(0, 200));
+        setError("Server error: received non-JSON response. Please try again later.");
+        return;
+      }
 
       const data = await response.json();
 
@@ -58,12 +71,15 @@ export default function Login() {
       } else if (data.needsVerification) {
         setNeedsVerification(true);
         setPTicket(data.pTicket);
-        setError("Please check your email for a verification code from Tradovate.");
+        setDeviceId(data.deviceId);
+        setWaitTime(data.pTime || 0);
+        setError("Device verification required. Please check your email for a verification code from Tradovate.");
       } else {
-        setError(data.error || "Login failed");
+        setError(data.error || "Login failed. Please check your credentials.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      console.error("Login error:", err);
+      setError(err instanceof Error ? err.message : "Login failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -86,9 +102,16 @@ export default function Login() {
           password: formData.password,
           verificationCode,
           pTicket,
+          deviceId,
           environment,
         }),
       });
+
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        setError("Server error: received non-JSON response. Please try again later.");
+        return;
+      }
 
       const data = await response.json();
 
@@ -136,12 +159,19 @@ export default function Login() {
           <CardContent>
             {error && (
               <div className={`p-3 text-sm rounded-md mb-4 flex items-start gap-2 ${
-                needsVerification && !error.includes("failed") 
+                needsVerification && error.includes("verification") 
                   ? "text-blue-500 bg-blue-50 dark:bg-blue-950/50" 
                   : "text-red-500 bg-red-50 dark:bg-red-950/50"
               }`}>
                 <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
                 <span>{error}</span>
+              </div>
+            )}
+
+            {waitTime > 0 && needsVerification && (
+              <div className="p-3 text-sm rounded-md mb-4 flex items-start gap-2 text-amber-500 bg-amber-50 dark:bg-amber-950/50">
+                <Clock className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                <span>Please wait {waitTime} seconds before retrying.</span>
               </div>
             )}
 
@@ -233,6 +263,13 @@ export default function Login() {
               </form>
             ) : (
               <form onSubmit={handleVerification} className="space-y-4">
+                <div className="p-3 bg-muted/50 rounded-lg text-sm">
+                  <p className="text-muted-foreground">
+                    Tradovate has sent a verification code to your registered email address. 
+                    This is a security measure to verify your device.
+                  </p>
+                </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="verificationCode">Verification Code</Label>
                   <Input
@@ -265,6 +302,8 @@ export default function Login() {
                     setNeedsVerification(false);
                     setVerificationCode("");
                     setPTicket("");
+                    setDeviceId("");
+                    setWaitTime(0);
                     setError(null);
                   }}
                 >

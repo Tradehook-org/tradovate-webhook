@@ -2,6 +2,7 @@ import { Router } from "express";
 import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env";
 import { upsertUser, getUserByOpenId } from "../db";
+import crypto from "crypto";
 
 const router = Router();
 
@@ -44,15 +45,47 @@ interface TradovateAccountInfo {
 }
 
 /**
+ * Generate a consistent device ID for a user
+ * This should be unique per user/device combination
+ */
+function generateDeviceId(username: string, userAgent?: string): string {
+  const data = `${username}-${userAgent || 'tradovate-webhook-platform'}`;
+  return crypto.createHash('sha256').update(data).digest('hex').substring(0, 64);
+}
+
+/**
  * Authenticate with Tradovate API using user's credentials and app's CID/Secret
  */
 async function authenticateWithTradovate(
   username: string,
   password: string,
-  environment: "demo" | "live" = "demo"
+  environment: "demo" | "live" = "demo",
+  deviceId?: string,
+  pTicket?: string
 ): Promise<{ success: boolean; data?: TradovateAuthResponse; error?: string }> {
   const baseUrl = environment === "demo" ? TRADOVATE_DEMO_URL : TRADOVATE_LIVE_URL;
   
+  // Generate a device ID if not provided
+  const finalDeviceId = deviceId || generateDeviceId(username);
+  
+  const requestBody: Record<string, any> = {
+    name: username,
+    password: password,
+    appId: "Tradovate Webhook Platform",
+    appVersion: "1.0.0",
+    cid: parseInt(TRADOVATE_CID),
+    sec: TRADOVATE_SECRET,
+    deviceId: finalDeviceId,
+  };
+
+  // Include p-ticket if provided (for device verification retry)
+  if (pTicket) {
+    requestBody["p-ticket"] = pTicket;
+  }
+
+  console.log(`[TradovateAuth] Authenticating with ${baseUrl}/auth/accesstokenrequest`);
+  console.log(`[TradovateAuth] CID: ${TRADOVATE_CID}, DeviceId: ${finalDeviceId.substring(0, 8)}...`);
+
   try {
     const response = await fetch(`${baseUrl}/auth/accesstokenrequest`, {
       method: "POST",
@@ -60,35 +93,49 @@ async function authenticateWithTradovate(
         "Content-Type": "application/json",
         "Accept": "application/json",
       },
-      body: JSON.stringify({
-        name: username,
-        password: password,
-        appId: "Tradovate Webhook Platform",
-        appVersion: "1.0.0",
-        cid: parseInt(TRADOVATE_CID),
-        sec: TRADOVATE_SECRET,
-      }),
+      body: JSON.stringify(requestBody),
     });
 
-    const data: TradovateAuthResponse = await response.json();
+    // Log response status
+    console.log(`[TradovateAuth] Response status: ${response.status}`);
+    
+    // Get raw response text first to handle non-JSON responses
+    const responseText = await response.text();
+    console.log(`[TradovateAuth] Response body (first 500 chars): ${responseText.substring(0, 500)}`);
 
-    if (data.accessToken) {
-      return { success: true, data };
-    } else if (data.errorText) {
-      return { success: false, error: data.errorText };
-    } else if (data["p-ticket"]) {
-      // Device verification required
+    // Try to parse as JSON
+    let data: TradovateAuthResponse;
+    try {
+      data = JSON.parse(responseText);
+    } catch (parseError) {
+      console.error(`[TradovateAuth] Failed to parse response as JSON`);
       return { 
         success: false, 
-        error: "Device verification required. Please check your email for a verification code.",
+        error: `Server returned non-JSON response (status ${response.status}). This may indicate the API endpoint is incorrect or unavailable.` 
+      };
+    }
+
+    if (data.accessToken) {
+      console.log(`[TradovateAuth] Authentication successful for ${username}`);
+      return { success: true, data };
+    } else if (data.errorText) {
+      console.log(`[TradovateAuth] Authentication error: ${data.errorText}`);
+      return { success: false, error: data.errorText };
+    } else if (data["p-ticket"]) {
+      // Device verification required - user needs to check email
+      console.log(`[TradovateAuth] Device verification required for ${username}`);
+      return { 
+        success: false, 
+        error: `Device verification required. Please check your email for a verification code. Wait ${data["p-time"] || 0} seconds before retrying.`,
         data 
       };
     } else {
-      return { success: false, error: "Authentication failed" };
+      console.log(`[TradovateAuth] Unknown response format:`, data);
+      return { success: false, error: "Authentication failed - unexpected response format" };
     }
   } catch (error: any) {
-    console.error("[TradovateAuth] Error:", error);
-    return { success: false, error: error.message || "Network error" };
+    console.error("[TradovateAuth] Network error:", error);
+    return { success: false, error: `Network error: ${error.message || "Unable to connect to Tradovate"}` };
   }
 }
 
@@ -113,6 +160,7 @@ async function getTradovateAccounts(
     if (response.ok) {
       return await response.json();
     }
+    console.error(`[TradovateAuth] Failed to fetch accounts: ${response.status}`);
     return [];
   } catch (error) {
     console.error("[TradovateAuth] Error fetching accounts:", error);
@@ -149,7 +197,7 @@ async function verifySessionToken(token: string): Promise<Record<string, any> | 
  */
 router.post("/login", async (req, res) => {
   try {
-    const { username, password, environment = "demo" } = req.body;
+    const { username, password, environment = "demo", deviceId, pTicket } = req.body;
 
     if (!username || !password) {
       return res.status(400).json({ 
@@ -160,8 +208,12 @@ router.post("/login", async (req, res) => {
 
     console.log(`[TradovateAuth] Attempting login for user: ${username} (${environment})`);
 
+    // Generate device ID from username and user agent
+    const userAgent = req.headers['user-agent'];
+    const finalDeviceId = deviceId || generateDeviceId(username, userAgent);
+
     // Authenticate with Tradovate
-    const authResult = await authenticateWithTradovate(username, password, environment);
+    const authResult = await authenticateWithTradovate(username, password, environment, finalDeviceId, pTicket);
 
     if (!authResult.success || !authResult.data?.accessToken) {
       console.log(`[TradovateAuth] Login failed for ${username}: ${authResult.error}`);
@@ -170,6 +222,8 @@ router.post("/login", async (req, res) => {
         error: authResult.error || "Invalid credentials",
         needsVerification: authResult.data?.["p-ticket"] ? true : false,
         pTicket: authResult.data?.["p-ticket"],
+        pTime: authResult.data?.["p-time"],
+        deviceId: finalDeviceId, // Return device ID for retry
       });
     }
 
@@ -208,6 +262,7 @@ router.post("/login", async (req, res) => {
       name: tradovateData.name || username,
       tradovateUserId: tradovateData.userId,
       environment,
+      deviceId: finalDeviceId,
     });
 
     // Set session cookie
@@ -255,38 +310,23 @@ router.post("/login", async (req, res) => {
  */
 router.post("/verify-device", async (req, res) => {
   try {
-    const { username, password, verificationCode, pTicket, environment = "demo" } = req.body;
+    const { username, password, verificationCode, pTicket, deviceId, environment = "demo" } = req.body;
 
-    if (!username || !password || !verificationCode || !pTicket) {
+    if (!username || !password || !pTicket) {
       return res.status(400).json({ 
         success: false, 
-        error: "All fields are required" 
+        error: "Username, password, and verification ticket are required" 
       });
     }
 
-    const baseUrl = environment === "demo" ? TRADOVATE_DEMO_URL : TRADOVATE_LIVE_URL;
+    console.log(`[TradovateAuth] Device verification for ${username}`);
 
-    const response = await fetch(`${baseUrl}/auth/accesstokenrequest`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-      },
-      body: JSON.stringify({
-        name: username,
-        password: password,
-        appId: "Tradovate Webhook Platform",
-        appVersion: "1.0.0",
-        cid: parseInt(TRADOVATE_CID),
-        sec: TRADOVATE_SECRET,
-        deviceId: verificationCode,
-        "p-ticket": pTicket,
-      }),
-    });
+    // Use the same device ID that was used in the original request
+    const authResult = await authenticateWithTradovate(username, password, environment, deviceId, pTicket);
 
-    const data: TradovateAuthResponse = await response.json();
-
-    if (data.accessToken) {
+    if (authResult.success && authResult.data?.accessToken) {
+      const data = authResult.data;
+      
       // Success - create session same as login
       const openId = `tradovate_${data.userId}_${environment}`;
       
@@ -303,6 +343,7 @@ router.post("/verify-device", async (req, res) => {
         name: data.name || username,
         tradovateUserId: data.userId,
         environment,
+        deviceId,
       });
 
       res.cookie("app_session_id", sessionToken, {
@@ -320,7 +361,7 @@ router.post("/verify-device", async (req, res) => {
     } else {
       return res.status(401).json({ 
         success: false, 
-        error: data.errorText || "Verification failed" 
+        error: authResult.error || "Verification failed" 
       });
     }
 
