@@ -3,11 +3,16 @@ import fs from "fs";
 import { type Server } from "http";
 import path from "path";
 
+// This function is only called in development mode
+// The dynamic imports ensure vite and related packages are not bundled for production
 export async function setupVite(app: Express, server: Server) {
-  // Dynamically import vite only in development mode
-  const { createServer: createViteServer } = await import("vite");
+  // Only import vite-related packages when actually needed (development mode)
+  const vite = await import("vite");
   const { nanoid } = await import("nanoid");
-  const viteConfig = (await import("../../vite.config")).default;
+  
+  // Import vite config dynamically
+  const viteConfigModule = await import("../../vite.config");
+  const viteConfig = viteConfigModule.default;
   
   const serverOptions = {
     middlewareMode: true,
@@ -15,14 +20,14 @@ export async function setupVite(app: Express, server: Server) {
     allowedHosts: true as const,
   };
 
-  const vite = await createViteServer({
+  const viteServer = await vite.createServer({
     ...viteConfig,
     configFile: false,
     server: serverOptions,
     appType: "custom",
   });
 
-  app.use(vite.middlewares);
+  app.use(viteServer.middlewares);
   app.use("*", async (req, res, next) => {
     const url = req.originalUrl;
 
@@ -40,10 +45,10 @@ export async function setupVite(app: Express, server: Server) {
         `src="/src/main.tsx"`,
         `src="/src/main.tsx?v=${nanoid()}"`
       );
-      const page = await vite.transformIndexHtml(url, template);
+      const page = await viteServer.transformIndexHtml(url, template);
       res.status(200).set({ "Content-Type": "text/html" }).end(page);
     } catch (e) {
-      vite.ssrFixStacktrace(e as Error);
+      viteServer.ssrFixStacktrace(e as Error);
       next(e);
     }
   });
@@ -54,6 +59,7 @@ export function serveStatic(app: Express) {
     process.env.NODE_ENV === "development"
       ? path.resolve(import.meta.dirname, "../..", "dist", "public")
       : path.resolve(import.meta.dirname, "public");
+  
   if (!fs.existsSync(distPath)) {
     console.error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`
