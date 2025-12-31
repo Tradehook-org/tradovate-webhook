@@ -24,6 +24,9 @@ COPY . .
 # Build the application
 RUN pnpm build
 
+# Debug: List the dist directory structure
+RUN ls -la /app/dist/ && ls -la /app/dist/public/ || true
+
 # ============================================
 # Stage 2: Production Stage
 # ============================================
@@ -46,8 +49,9 @@ COPY patches ./patches
 RUN pnpm install --frozen-lockfile --prod
 
 # Copy built application from builder stage
+# The server build goes to /app/dist/index.js
+# The client build goes to /app/dist/public/
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/client/dist ./client/dist
 
 # Copy necessary files
 COPY drizzle ./drizzle
