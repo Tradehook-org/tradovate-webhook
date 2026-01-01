@@ -13,7 +13,6 @@ import Webhooks from "./pages/Webhooks";
 import Security from "./pages/Security";
 import TradeHistory from "./pages/TradeHistory";
 import Login from "./pages/Login";
-import TermsOfService from "./pages/TermsOfService";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -22,6 +21,8 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/terms-of-service" component={TermsOfService} />
+      <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/terms" component={TermsOfService} />
       {/* Register removed - users login directly with Tradovate */}
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/accounts" component={Accounts} />
@@ -30,8 +31,6 @@ function Router() {
       <Route path="/history" component={TradeHistory} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
-      <Route path="/privacy" component={PrivacyPolicy} />
-      <Route path="/terms" component={TermsOfService} />
     </Switch>
   );
 }
