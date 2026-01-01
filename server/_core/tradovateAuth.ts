@@ -1,11 +1,16 @@
 import { Router } from "express";
+import type express from "express";
 import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env";
 import { upsertUser, getUserByOpenId, createTradovateAccount, getTradovateAccountsByUser, createEncryptionKey, getEncryptionKeyById } from "../db";
 import crypto from "crypto";
+import cookieParser from "cookie-parser";
 import { pqEncrypt, generateKyberKeyPair } from "../crypto/pqc";
 
 const router = Router();
+
+// Use cookie-parser middleware
+router.use(cookieParser());
 
 // Tradovate API endpoints
 const TRADOVATE_DEMO_URL = "https://demo.tradovateapi.com/v1";
@@ -598,6 +603,13 @@ router.get("/session", async (req, res) => {
     return res.json({ authenticated: false });
   }
 });
+
+/**
+ * Register Tradovate auth routes with Express app
+ */
+export function registerTradovateAuthRoutes(app: express.Application) {
+  app.use("/api/auth", router);
+}
 
 export default router;
 export { authenticateWithTradovate, getTradovateAccounts };
