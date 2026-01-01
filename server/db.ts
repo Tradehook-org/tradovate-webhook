@@ -554,3 +554,345 @@ export async function getEncryptionKeyById(keyId: string): Promise<EncryptionKey
     .limit(1);
   return result[0];
 }
+
+
+// ==================== Risk Settings Operations ====================
+
+export interface RiskSettings {
+  id: number;
+  userId: number;
+  tradovateAccountId: number;
+  dailyLossLimit: string | null;
+  maxDrawdown: string | null;
+  maxPositionSize: number | null;
+  killSwitchActive: boolean;
+  killSwitchReason: string | null;
+  killSwitchActivatedAt: Date | null;
+  peakBalance: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface InsertRiskSettings {
+  userId: number;
+  tradovateAccountId: number;
+  dailyLossLimit?: string | null;
+  maxDrawdown?: string | null;
+  maxPositionSize?: number | null;
+  killSwitchActive?: boolean;
+  killSwitchReason?: string | null;
+  killSwitchActivatedAt?: Date | null;
+  peakBalance?: string | null;
+}
+
+export async function getRiskSettings(tradovateAccountId: number): Promise<RiskSettings | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db.execute(
+    `SELECT * FROM risk_settings WHERE tradovateAccountId = ? LIMIT 1`,
+    [tradovateAccountId]
+  );
+  const rows = result[0] as any[];
+  return rows.length > 0 ? rows[0] : undefined;
+}
+
+export async function getRiskSettingsByUser(userId: number): Promise<RiskSettings[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const result = await db.execute(
+    `SELECT * FROM risk_settings WHERE userId = ?`,
+    [userId]
+  );
+  return result[0] as RiskSettings[];
+}
+
+export async function upsertRiskSettings(settings: InsertRiskSettings): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.execute(
+    `INSERT INTO risk_settings (userId, tradovateAccountId, dailyLossLimit, maxDrawdown, maxPositionSize, killSwitchActive, killSwitchReason, killSwitchActivatedAt, peakBalance)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       dailyLossLimit = COALESCE(VALUES(dailyLossLimit), dailyLossLimit),
+       maxDrawdown = COALESCE(VALUES(maxDrawdown), maxDrawdown),
+       maxPositionSize = COALESCE(VALUES(maxPositionSize), maxPositionSize),
+       killSwitchActive = VALUES(killSwitchActive),
+       killSwitchReason = VALUES(killSwitchReason),
+       killSwitchActivatedAt = VALUES(killSwitchActivatedAt),
+       peakBalance = COALESCE(VALUES(peakBalance), peakBalance),
+       updatedAt = CURRENT_TIMESTAMP`,
+    [
+      settings.userId,
+      settings.tradovateAccountId,
+      settings.dailyLossLimit || null,
+      settings.maxDrawdown || null,
+      settings.maxPositionSize || null,
+      settings.killSwitchActive || false,
+      settings.killSwitchReason || null,
+      settings.killSwitchActivatedAt || null,
+      settings.peakBalance || null
+    ]
+  );
+}
+
+export async function activateKillSwitch(tradovateAccountId: number, reason: string): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.execute(
+    `UPDATE risk_settings SET killSwitchActive = TRUE, killSwitchReason = ?, killSwitchActivatedAt = CURRENT_TIMESTAMP WHERE tradovateAccountId = ?`,
+    [reason, tradovateAccountId]
+  );
+}
+
+export async function deactivateKillSwitch(tradovateAccountId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.execute(
+    `UPDATE risk_settings SET killSwitchActive = FALSE, killSwitchReason = NULL, killSwitchActivatedAt = NULL WHERE tradovateAccountId = ?`,
+    [tradovateAccountId]
+  );
+}
+
+export async function updatePeakBalance(tradovateAccountId: number, balance: string): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.execute(
+    `UPDATE risk_settings SET peakBalance = GREATEST(COALESCE(peakBalance, 0), ?) WHERE tradovateAccountId = ?`,
+    [balance, tradovateAccountId]
+  );
+}
+
+// ==================== Daily Performance Operations ====================
+
+export interface DailyPerformance {
+  id: number;
+  userId: number;
+  tradovateAccountId: number;
+  tradeDate: string;
+  startingBalance: string | null;
+  endingBalance: string | null;
+  realizedPnl: string;
+  unrealizedPnl: string;
+  totalPnl: string;
+  tradesExecuted: number;
+  winningTrades: number;
+  losingTrades: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface InsertDailyPerformance {
+  userId: number;
+  tradovateAccountId: number;
+  tradeDate: string;
+  startingBalance?: string | null;
+  endingBalance?: string | null;
+  realizedPnl?: string;
+  unrealizedPnl?: string;
+  totalPnl?: string;
+  tradesExecuted?: number;
+  winningTrades?: number;
+  losingTrades?: number;
+}
+
+export async function getDailyPerformance(tradovateAccountId: number, date: string): Promise<DailyPerformance | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db.execute(
+    `SELECT * FROM daily_performance WHERE tradovateAccountId = ? AND tradeDate = ? LIMIT 1`,
+    [tradovateAccountId, date]
+  );
+  const rows = result[0] as any[];
+  return rows.length > 0 ? rows[0] : undefined;
+}
+
+export async function getDailyPerformanceHistory(tradovateAccountId: number, limit: number = 30): Promise<DailyPerformance[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const result = await db.execute(
+    `SELECT * FROM daily_performance WHERE tradovateAccountId = ? ORDER BY tradeDate DESC LIMIT ?`,
+    [tradovateAccountId, limit]
+  );
+  return result[0] as DailyPerformance[];
+}
+
+export async function getDailyPerformanceByUser(userId: number, limit: number = 90): Promise<DailyPerformance[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const result = await db.execute(
+    `SELECT * FROM daily_performance WHERE userId = ? ORDER BY tradeDate DESC LIMIT ?`,
+    [userId, limit]
+  );
+  return result[0] as DailyPerformance[];
+}
+
+export async function upsertDailyPerformance(perf: InsertDailyPerformance): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.execute(
+    `INSERT INTO daily_performance (userId, tradovateAccountId, tradeDate, startingBalance, endingBalance, realizedPnl, unrealizedPnl, totalPnl, tradesExecuted, winningTrades, losingTrades)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       endingBalance = VALUES(endingBalance),
+       realizedPnl = VALUES(realizedPnl),
+       unrealizedPnl = VALUES(unrealizedPnl),
+       totalPnl = VALUES(totalPnl),
+       tradesExecuted = VALUES(tradesExecuted),
+       winningTrades = VALUES(winningTrades),
+       losingTrades = VALUES(losingTrades),
+       updatedAt = CURRENT_TIMESTAMP`,
+    [
+      perf.userId,
+      perf.tradovateAccountId,
+      perf.tradeDate,
+      perf.startingBalance || null,
+      perf.endingBalance || null,
+      perf.realizedPnl || '0',
+      perf.unrealizedPnl || '0',
+      perf.totalPnl || '0',
+      perf.tradesExecuted || 0,
+      perf.winningTrades || 0,
+      perf.losingTrades || 0
+    ]
+  );
+}
+
+export async function incrementDailyTradeCount(tradovateAccountId: number, date: string, isWin: boolean): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  const winIncrement = isWin ? 1 : 0;
+  const lossIncrement = isWin ? 0 : 1;
+
+  await db.execute(
+    `UPDATE daily_performance 
+     SET tradesExecuted = tradesExecuted + 1, 
+         winningTrades = winningTrades + ?,
+         losingTrades = losingTrades + ?
+     WHERE tradovateAccountId = ? AND tradeDate = ?`,
+    [winIncrement, lossIncrement, tradovateAccountId, date]
+  );
+}
+
+// ==================== Analytics Aggregation Operations ====================
+
+export interface PerformanceStats {
+  totalPnl: number;
+  totalTrades: number;
+  winningTrades: number;
+  losingTrades: number;
+  winRate: number;
+  avgDailyPnl: number;
+  maxDrawdown: number;
+  profitableDays: number;
+  totalDays: number;
+  consistencyScore: number;
+  bestDay: { date: string; pnl: number } | null;
+  worstDay: { date: string; pnl: number } | null;
+}
+
+export async function getPerformanceStats(userId: number, tradovateAccountId?: number): Promise<PerformanceStats> {
+  const db = await getDb();
+  if (!db) {
+    return {
+      totalPnl: 0, totalTrades: 0, winningTrades: 0, losingTrades: 0,
+      winRate: 0, avgDailyPnl: 0, maxDrawdown: 0, profitableDays: 0,
+      totalDays: 0, consistencyScore: 0, bestDay: null, worstDay: null
+    };
+  }
+
+  let query = `SELECT * FROM daily_performance WHERE userId = ?`;
+  const params: any[] = [userId];
+  
+  if (tradovateAccountId) {
+    query += ` AND tradovateAccountId = ?`;
+    params.push(tradovateAccountId);
+  }
+  
+  query += ` ORDER BY tradeDate ASC`;
+
+  const result = await db.execute(query, params);
+  const rows = result[0] as DailyPerformance[];
+
+  if (rows.length === 0) {
+    return {
+      totalPnl: 0, totalTrades: 0, winningTrades: 0, losingTrades: 0,
+      winRate: 0, avgDailyPnl: 0, maxDrawdown: 0, profitableDays: 0,
+      totalDays: 0, consistencyScore: 0, bestDay: null, worstDay: null
+    };
+  }
+
+  let totalPnl = 0;
+  let totalTrades = 0;
+  let winningTrades = 0;
+  let losingTrades = 0;
+  let profitableDays = 0;
+  let bestDay: { date: string; pnl: number } | null = null;
+  let worstDay: { date: string; pnl: number } | null = null;
+  const dailyPnls: number[] = [];
+
+  // Calculate max drawdown
+  let peak = 0;
+  let maxDrawdown = 0;
+  let runningTotal = 0;
+
+  for (const row of rows) {
+    const pnl = parseFloat(row.totalPnl) || 0;
+    totalPnl += pnl;
+    totalTrades += row.tradesExecuted || 0;
+    winningTrades += row.winningTrades || 0;
+    losingTrades += row.losingTrades || 0;
+    dailyPnls.push(pnl);
+
+    if (pnl > 0) profitableDays++;
+
+    if (!bestDay || pnl > bestDay.pnl) {
+      bestDay = { date: row.tradeDate, pnl };
+    }
+    if (!worstDay || pnl < worstDay.pnl) {
+      worstDay = { date: row.tradeDate, pnl };
+    }
+
+    // Drawdown calculation
+    runningTotal += pnl;
+    if (runningTotal > peak) peak = runningTotal;
+    const drawdown = peak - runningTotal;
+    if (drawdown > maxDrawdown) maxDrawdown = drawdown;
+  }
+
+  const totalDays = rows.length;
+  const winRate = totalTrades > 0 ? (winningTrades / totalTrades) * 100 : 0;
+  const avgDailyPnl = totalDays > 0 ? totalPnl / totalDays : 0;
+
+  // Calculate consistency score (based on standard deviation of daily returns)
+  const mean = avgDailyPnl;
+  const variance = dailyPnls.reduce((sum, pnl) => sum + Math.pow(pnl - mean, 2), 0) / totalDays;
+  const stdDev = Math.sqrt(variance);
+  // Consistency score: lower std dev = higher consistency (0-100 scale)
+  const consistencyScore = Math.max(0, Math.min(100, 100 - (stdDev / (Math.abs(mean) + 1)) * 10));
+
+  return {
+    totalPnl,
+    totalTrades,
+    winningTrades,
+    losingTrades,
+    winRate,
+    avgDailyPnl,
+    maxDrawdown,
+    profitableDays,
+    totalDays,
+    consistencyScore,
+    bestDay,
+    worstDay
+  };
+}

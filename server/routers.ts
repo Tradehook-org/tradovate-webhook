@@ -542,6 +542,167 @@ const securityRouter = router({
     }),
 });
 
+// ==================== Risk Management Router ====================
+const riskRouter = router({
+  // Get risk settings for an account
+  getSettings: protectedProcedure
+    .input(z.object({ tradovateAccountId: z.number() }))
+    .query(async ({ ctx, input }) => {
+      // Verify user owns this account
+      const account = await db.getTradovateAccountById(input.tradovateAccountId);
+      if (!account || account.userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Account not found' });
+      }
+      
+      const settings = await db.getRiskSettings(input.tradovateAccountId);
+      return settings || {
+        tradovateAccountId: input.tradovateAccountId,
+        dailyLossLimit: null,
+        maxDrawdown: null,
+        maxPositionSize: null,
+        killSwitchActive: false,
+        killSwitchReason: null,
+        peakBalance: null
+      };
+    }),
+
+  // Get all risk settings for user
+  getAllSettings: protectedProcedure.query(async ({ ctx }) => {
+    return await db.getRiskSettingsByUser(ctx.user.id);
+  }),
+
+  // Update risk settings
+  updateSettings: protectedProcedure
+    .input(z.object({
+      tradovateAccountId: z.number(),
+      dailyLossLimit: z.string().nullable().optional(),
+      maxDrawdown: z.string().nullable().optional(),
+      maxPositionSize: z.number().nullable().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      // Verify user owns this account
+      const account = await db.getTradovateAccountById(input.tradovateAccountId);
+      if (!account || account.userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Account not found' });
+      }
+
+      await db.upsertRiskSettings({
+        userId: ctx.user.id,
+        tradovateAccountId: input.tradovateAccountId,
+        dailyLossLimit: input.dailyLossLimit,
+        maxDrawdown: input.maxDrawdown,
+        maxPositionSize: input.maxPositionSize,
+      });
+
+      await db.createAuditLog({
+        userId: ctx.user.id,
+        eventType: 'risk_settings_updated',
+        description: `Updated risk settings for account ${account.accountName}`,
+        metadata: JSON.stringify(input),
+        ipAddress: ctx.req.ip || ctx.req.headers['x-forwarded-for'] as string,
+      });
+
+      return { success: true };
+    }),
+
+  // Activate kill switch
+  activateKillSwitch: protectedProcedure
+    .input(z.object({
+      tradovateAccountId: z.number(),
+      reason: z.string().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const account = await db.getTradovateAccountById(input.tradovateAccountId);
+      if (!account || account.userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Account not found' });
+      }
+
+      // Ensure risk settings exist
+      await db.upsertRiskSettings({
+        userId: ctx.user.id,
+        tradovateAccountId: input.tradovateAccountId,
+        killSwitchActive: true,
+        killSwitchReason: input.reason || 'Manual activation',
+        killSwitchActivatedAt: new Date(),
+      });
+
+      await db.createAuditLog({
+        userId: ctx.user.id,
+        eventType: 'kill_switch_activated',
+        description: `Kill switch activated for account ${account.accountName}: ${input.reason || 'Manual activation'}`,
+        metadata: JSON.stringify({ accountId: input.tradovateAccountId, reason: input.reason }),
+        ipAddress: ctx.req.ip || ctx.req.headers['x-forwarded-for'] as string,
+      });
+
+      return { success: true };
+    }),
+
+  // Deactivate kill switch
+  deactivateKillSwitch: protectedProcedure
+    .input(z.object({ tradovateAccountId: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      const account = await db.getTradovateAccountById(input.tradovateAccountId);
+      if (!account || account.userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Account not found' });
+      }
+
+      await db.deactivateKillSwitch(input.tradovateAccountId);
+
+      await db.createAuditLog({
+        userId: ctx.user.id,
+        eventType: 'kill_switch_deactivated',
+        description: `Kill switch deactivated for account ${account.accountName}`,
+        metadata: JSON.stringify({ accountId: input.tradovateAccountId }),
+        ipAddress: ctx.req.ip || ctx.req.headers['x-forwarded-for'] as string,
+      });
+
+      return { success: true };
+    }),
+});
+
+// ==================== Analytics Router ====================
+const analyticsRouter = router({
+  // Get performance stats
+  getStats: protectedProcedure
+    .input(z.object({ tradovateAccountId: z.number().optional() }))
+    .query(async ({ ctx, input }) => {
+      if (input.tradovateAccountId) {
+        const account = await db.getTradovateAccountById(input.tradovateAccountId);
+        if (!account || account.userId !== ctx.user.id) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Account not found' });
+        }
+      }
+      
+      return await db.getPerformanceStats(ctx.user.id, input.tradovateAccountId);
+    }),
+
+  // Get daily performance history
+  getDailyHistory: protectedProcedure
+    .input(z.object({ 
+      tradovateAccountId: z.number().optional(),
+      limit: z.number().default(30)
+    }))
+    .query(async ({ ctx, input }) => {
+      if (input.tradovateAccountId) {
+        return await db.getDailyPerformanceHistory(input.tradovateAccountId, input.limit);
+      }
+      return await db.getDailyPerformanceByUser(ctx.user.id, input.limit);
+    }),
+
+  // Get today's performance
+  getToday: protectedProcedure
+    .input(z.object({ tradovateAccountId: z.number() }))
+    .query(async ({ ctx, input }) => {
+      const account = await db.getTradovateAccountById(input.tradovateAccountId);
+      if (!account || account.userId !== ctx.user.id) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Account not found' });
+      }
+      
+      const today = new Date().toISOString().split('T')[0];
+      return await db.getDailyPerformance(input.tradovateAccountId, today);
+    }),
+});
+
 // ==================== Trade History Router ====================
 const tradeRouter = router({
   // Get recent trade executions
@@ -593,6 +754,8 @@ export const appRouter = router({
   webhook: webhookRouter,
   security: securityRouter,
   trade: tradeRouter,
+  risk: riskRouter,
+  analytics: analyticsRouter,
 });
 
 export type AppRouter = typeof appRouter;

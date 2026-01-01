@@ -19,7 +19,9 @@ import {
   Shield,
   Info,
   ExternalLink,
-  LogIn
+  LogIn,
+  BadgeCheck,
+  FlaskConical
 } from "lucide-react";
 
 export default function Accounts() {
@@ -184,8 +186,18 @@ export default function Accounts() {
                     </div>
                     {getStatusBadge(account.connectionStatus)}
                   </div>
-                  <CardDescription>
-                    {account.environment === 'demo' ? 'Demo Environment' : 'Live Environment'}
+                  <CardDescription className="flex items-center gap-2">
+                    {account.environment === 'demo' ? (
+                      <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/30">
+                        <FlaskConical className="mr-1 h-3 w-3" />
+                        Demo / Simulation
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/30">
+                        <BadgeCheck className="mr-1 h-3 w-3" />
+                        Live / Verified
+                      </Badge>
+                    )}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

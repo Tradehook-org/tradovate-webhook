@@ -255,6 +255,81 @@ export async function runMigrations() {
     `);
     console.log("[Migration] security_settings table ready");
 
+    // Add risk management columns to tradovate_accounts
+    try {
+      const [columns] = await db.execute(sql`SHOW COLUMNS FROM tradovate_accounts LIKE 'accountType'`);
+      if (!columns || (Array.isArray(columns) && columns.length === 0)) {
+        await db.execute(sql`ALTER TABLE tradovate_accounts ADD COLUMN accountType VARCHAR(32) DEFAULT 'Simulation'`);
+        console.log("[Migration] Added accountType column to tradovate_accounts");
+      }
+    } catch (e) {
+      console.log("[Migration] accountType column check/add failed:", e);
+    }
+
+    // Create risk_settings table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS risk_settings (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        tradovateAccountId INT NOT NULL,
+        dailyLossLimit DECIMAL(15,2) DEFAULT NULL,
+        maxDrawdown DECIMAL(15,2) DEFAULT NULL,
+        maxPositionSize INT DEFAULT NULL,
+        killSwitchActive BOOLEAN DEFAULT FALSE NOT NULL,
+        killSwitchReason VARCHAR(255),
+        killSwitchActivatedAt TIMESTAMP NULL,
+        peakBalance DECIMAL(15,2) DEFAULT NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL,
+        UNIQUE KEY unique_account (tradovateAccountId)
+      )
+    `);
+    console.log("[Migration] risk_settings table ready");
+
+    // Create daily_performance table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS daily_performance (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        tradovateAccountId INT NOT NULL,
+        tradeDate DATE NOT NULL,
+        startingBalance DECIMAL(15,2),
+        endingBalance DECIMAL(15,2),
+        realizedPnl DECIMAL(15,2) DEFAULT 0,
+        unrealizedPnl DECIMAL(15,2) DEFAULT 0,
+        totalPnl DECIMAL(15,2) DEFAULT 0,
+        tradesExecuted INT DEFAULT 0,
+        winningTrades INT DEFAULT 0,
+        losingTrades INT DEFAULT 0,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL,
+        UNIQUE KEY unique_daily (tradovateAccountId, tradeDate)
+      )
+    `);
+    console.log("[Migration] daily_performance table ready");
+
+    // Update audit_logs enum to include new event types
+    try {
+      await db.execute(sql`
+        ALTER TABLE audit_logs MODIFY COLUMN eventType ENUM(
+          'login', 'logout', 'login_failed',
+          '2fa_enabled', '2fa_disabled', '2fa_verified', '2fa_failed',
+          'device_trusted', 'device_removed',
+          'account_connected', 'account_disconnected',
+          'webhook_created', 'webhook_deleted', 'webhook_executed',
+          'ip_whitelisted', 'ip_removed',
+          'trade_placed', 'trade_failed',
+          'key_rotated', 'settings_changed',
+          'kill_switch_activated', 'kill_switch_deactivated',
+          'daily_loss_limit_hit', 'max_drawdown_hit',
+          'risk_settings_updated'
+        ) NOT NULL
+      `);
+      console.log("[Migration] Updated audit_logs eventType enum");
+    } catch (e) {
+      console.log("[Migration] audit_logs enum update failed (may already be updated):", e);
+    }
+
     console.log("[Migration] All database migrations completed successfully");
   } catch (error) {
     console.error("[Migration] Failed to run migrations:", error);

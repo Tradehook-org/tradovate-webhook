@@ -5,7 +5,12 @@ import {
   createTradeExecution,
   updateTradeExecutionStatus,
   getTradovateAccountById,
-  getEncryptionKeyByUser
+  getEncryptionKeyByUser,
+  getRiskSettings,
+  getDailyPerformance,
+  upsertDailyPerformance,
+  activateKillSwitch,
+  createAuditLog
 } from "../db";
 import { pqDecrypt } from "../crypto/pqc";
 
@@ -306,7 +311,74 @@ router.post("/:token", async (req: Request, res: Response) => {
     
     console.log(`[Webhook] Created execution record: ${executionId}`);
     
-    // 4. Get Tradovate account and decrypt token
+    // 4. Check risk management settings
+    const riskSettings = await getRiskSettings(webhook.tradovateAccountId);
+    
+    if (riskSettings) {
+      // Check kill switch
+      if (riskSettings.killSwitchActive) {
+        console.log(`[Webhook] Kill switch is active for account ${webhook.tradovateAccountId}`);
+        await updateTradeExecutionStatus(executionId, "rejected", undefined, `Kill switch active: ${riskSettings.killSwitchReason || 'Manual activation'}`);
+        await incrementWebhookStats(webhook.id, false);
+        return res.status(403).json({ 
+          error: "Kill switch is active",
+          reason: riskSettings.killSwitchReason || "Manual activation"
+        });
+      }
+      
+      // Check daily loss limit
+      if (riskSettings.dailyLossLimit) {
+        const today = new Date().toISOString().split('T')[0];
+        const dailyPerf = await getDailyPerformance(webhook.tradovateAccountId, today);
+        
+        if (dailyPerf) {
+          const currentPnl = parseFloat(dailyPerf.totalPnl) || 0;
+          const lossLimit = parseFloat(riskSettings.dailyLossLimit);
+          
+          if (currentPnl <= -Math.abs(lossLimit)) {
+            console.log(`[Webhook] Daily loss limit hit: ${currentPnl} <= -${lossLimit}`);
+            
+            // Activate kill switch for the day
+            await activateKillSwitch(webhook.tradovateAccountId, `Daily loss limit hit: $${Math.abs(currentPnl).toFixed(2)}`);
+            
+            // Log the event
+            await createAuditLog({
+              userId: webhook.userId,
+              eventType: 'daily_loss_limit_hit',
+              description: `Daily loss limit of $${lossLimit} hit. Current P/L: $${currentPnl.toFixed(2)}`,
+              metadata: JSON.stringify({ accountId: webhook.tradovateAccountId, currentPnl, lossLimit }),
+              ipAddress: sourceIp
+            });
+            
+            await updateTradeExecutionStatus(executionId, "rejected", undefined, `Daily loss limit hit: $${Math.abs(currentPnl).toFixed(2)}`);
+            await incrementWebhookStats(webhook.id, false);
+            return res.status(403).json({ 
+              error: "Daily loss limit reached",
+              currentPnl,
+              limit: lossLimit
+            });
+          }
+        }
+      }
+      
+      // Check max drawdown
+      if (riskSettings.maxDrawdown && riskSettings.peakBalance) {
+        const peakBalance = parseFloat(riskSettings.peakBalance);
+        const maxDrawdownLimit = parseFloat(riskSettings.maxDrawdown);
+        
+        // We'll check this after getting account balance from Tradovate
+        // For now, just log that we have drawdown monitoring enabled
+        console.log(`[Webhook] Max drawdown monitoring enabled: $${maxDrawdownLimit} from peak $${peakBalance}`);
+      }
+      
+      // Check max position size
+      if (riskSettings.maxPositionSize && quantity > riskSettings.maxPositionSize) {
+        console.log(`[Webhook] Reducing quantity from ${quantity} to max position size ${riskSettings.maxPositionSize}`);
+        quantity = riskSettings.maxPositionSize;
+      }
+    }
+    
+    // 5. Get Tradovate account and decrypt token
     const account = await getTradovateAccountById(webhook.tradovateAccountId);
     
     if (!account) {

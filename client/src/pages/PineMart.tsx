@@ -31,8 +31,8 @@ export default function PineMart() {
     },
     {
       icon: Copy,
-      title: "AI Trade Copier",
-      description: "Subscribe to signals from top-performing traders and automatically copy their trades to your connected broker account.",
+      title: "Strategy Backtester",
+      description: "Test your Pine Script strategies against historical data. Analyze performance metrics before deploying to live markets.",
       color: "text-blue-500",
       bgColor: "bg-blue-500/10"
     },
@@ -73,11 +73,6 @@ export default function PineMart() {
       description: "Connect your strategies to TradeHook for seamless webhook-based trade execution on Tradovate."
     },
     {
-      icon: Users,
-      title: "Signal Marketplace",
-      description: "Subscribe to verified signal providers and copy trades automatically with customizable risk settings."
-    },
-    {
       icon: BarChart3,
       title: "Performance Analytics",
       description: "Track win rates, profit/loss, drawdowns, and consistency metrics across all your strategies."
@@ -86,6 +81,11 @@ export default function PineMart() {
       icon: Wallet,
       title: "Risk Management",
       description: "Built-in position sizing, daily loss limits, max drawdown monitoring, and kill switch controls."
+    },
+    {
+      icon: Clock,
+      title: "Real-Time Monitoring",
+      description: "Monitor all your trade executions in real-time with complete audit trail and execution logs."
     }
   ];
 

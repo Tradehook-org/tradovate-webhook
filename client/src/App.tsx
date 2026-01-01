@@ -14,6 +14,8 @@ import Security from "./pages/Security";
 import TradeHistory from "./pages/TradeHistory";
 import Login from "./pages/Login";
 import PineMart from "./pages/PineMart";
+import RiskManagement from "./pages/RiskManagement";
+import Analytics from "./pages/Analytics";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -32,6 +34,8 @@ function Router() {
       <Route path="/webhooks" component={Webhooks} />
       <Route path="/security" component={Security} />
       <Route path="/history" component={TradeHistory} />
+      <Route path="/risk" component={RiskManagement} />
+      <Route path="/analytics" component={Analytics} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>

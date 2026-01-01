@@ -9,6 +9,7 @@ import { handleWebhook, webhookHealthCheck } from "../webhook/handler";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import rateLimit from "express-rate-limit";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -42,8 +43,33 @@ async function startServer() {
   // Tradovate authentication routes (login via Tradovate API)
   registerTradovateAuthRoutes(app);
 
-  // Webhook endpoints
-  app.post("/api/webhook/:token", handleWebhook);
+  // Rate limiting for webhook endpoints
+  const webhookLimiter = rateLimit({
+    windowMs: 1000, // 1 second window
+    max: 5, // Max 5 requests per second per IP
+    message: { error: "Too many requests, please slow down" },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      // Use X-Forwarded-For header if behind proxy, otherwise use IP
+      return (req.headers['x-forwarded-for'] as string)?.split(',')[0] || req.ip || 'unknown';
+    },
+  });
+
+  // General API rate limiting
+  const apiLimiter = rateLimit({
+    windowMs: 60 * 1000, // 1 minute window
+    max: 100, // Max 100 requests per minute per IP
+    message: { error: "Too many requests, please try again later" },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  // Apply rate limiting to API routes
+  app.use('/api/', apiLimiter);
+
+  // Webhook endpoints with stricter rate limiting
+  app.post("/api/webhook/:token", webhookLimiter, handleWebhook);
   app.get("/api/webhook/health", webhookHealthCheck);
   
   // tRPC API

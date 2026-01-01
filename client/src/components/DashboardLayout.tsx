@@ -28,7 +28,9 @@ import {
   Link2, 
   Shield, 
   History,
-  Home
+  Home,
+  AlertTriangle,
+  BarChart3
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -40,6 +42,8 @@ const menuItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
   { icon: Server, label: "Accounts", path: "/accounts" },
   { icon: Link2, label: "Webhooks", path: "/webhooks" },
+  { icon: AlertTriangle, label: "Risk Management", path: "/risk" },
+  { icon: BarChart3, label: "Analytics", path: "/analytics" },
   { icon: Shield, label: "Security", path: "/security" },
   { icon: History, label: "Trade History", path: "/history" },
 ];
