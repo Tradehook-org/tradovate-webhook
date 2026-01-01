@@ -1,3 +1,5 @@
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import TermsOfService from "@/pages/TermsOfService";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -28,6 +30,8 @@ function Router() {
       <Route path="/history" component={TradeHistory} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
+      <Route path="/privacy" component={PrivacyPolicy} />
+      <Route path="/terms" component={TermsOfService} />
     </Switch>
   );
 }
