@@ -125,6 +125,30 @@ export async function updateUser2FA(userId: number, enabled: boolean, secret?: s
     .where(eq(users.id, userId));
 }
 
+export async function acceptTermsOfService(userId: number, version: string = "1.0") {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.update(users)
+    .set({ 
+      tosAcceptedAt: new Date(),
+      tosVersion: version
+    })
+    .where(eq(users.id, userId));
+}
+
+export async function hasAcceptedTos(userId: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+
+  const result = await db.select({ tosAcceptedAt: users.tosAcceptedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  
+  return result.length > 0 && result[0].tosAcceptedAt !== null;
+}
+
 // ==================== Tradovate Account Operations ====================
 
 export async function createTradovateAccount(account: InsertTradovateAccount): Promise<number> {

@@ -2,7 +2,7 @@ import { Router } from "express";
 import type express from "express";
 import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env";
-import { upsertUser, getUserByOpenId, createTradovateAccount, getTradovateAccountsByUser, createEncryptionKey, getEncryptionKeyById } from "../db";
+import { upsertUser, getUserByOpenId, createTradovateAccount, getTradovateAccountsByUser, createEncryptionKey, getEncryptionKeyById, hasAcceptedTos, acceptTermsOfService } from "../db";
 import crypto from "crypto";
 import { pqEncrypt, generateKyberKeyPair } from "../crypto/pqc";
 
@@ -384,8 +384,16 @@ router.get("/tradovate/callback", async (req, res) => {
 
     console.log(`[TradovateOAuth] OAuth login successful for ${userName}`);
 
-    // Redirect to accounts page to show connected accounts
-    res.redirect("/accounts");
+    // Check if user has accepted Terms of Service
+    const hasTos = await hasAcceptedTos(user.id);
+    
+    if (!hasTos) {
+      console.log(`[TradovateOAuth] User ${userName} needs to accept TOS`);
+      res.redirect("/terms-of-service");
+    } else {
+      // Redirect to accounts page to show connected accounts
+      res.redirect("/accounts");
+    }
 
   } catch (error: any) {
     console.error("[TradovateOAuth] Callback error:", error);
@@ -597,6 +605,64 @@ router.get("/session", async (req, res) => {
     });
   } catch (error) {
     return res.json({ authenticated: false });
+  }
+});
+
+/**
+ * Accept Terms of Service
+ */
+router.post("/accept-tos", async (req, res) => {
+  try {
+    const token = req.cookies?.app_session_id;
+    if (!token) {
+      return res.status(401).json({ success: false, error: "Not authenticated" });
+    }
+
+    const payload = await verifySessionToken(token);
+    if (!payload) {
+      return res.status(401).json({ success: false, error: "Invalid session" });
+    }
+
+    const user = await getUserByOpenId(payload.openId as string);
+    if (!user) {
+      return res.status(401).json({ success: false, error: "User not found" });
+    }
+
+    // Accept TOS
+    await acceptTermsOfService(user.id, "1.0");
+    console.log(`[TradovateAuth] User ${user.name} accepted TOS`);
+
+    return res.json({ success: true });
+  } catch (error: any) {
+    console.error("[TradovateAuth] Accept TOS error:", error);
+    return res.status(500).json({ success: false, error: "Failed to accept TOS" });
+  }
+});
+
+/**
+ * Check if user has accepted TOS
+ */
+router.get("/tos-status", async (req, res) => {
+  try {
+    const token = req.cookies?.app_session_id;
+    if (!token) {
+      return res.json({ accepted: false, authenticated: false });
+    }
+
+    const payload = await verifySessionToken(token);
+    if (!payload) {
+      return res.json({ accepted: false, authenticated: false });
+    }
+
+    const user = await getUserByOpenId(payload.openId as string);
+    if (!user) {
+      return res.json({ accepted: false, authenticated: false });
+    }
+
+    const hasTos = await hasAcceptedTos(user.id);
+    return res.json({ accepted: hasTos, authenticated: true });
+  } catch (error) {
+    return res.json({ accepted: false, authenticated: false });
   }
 });
 

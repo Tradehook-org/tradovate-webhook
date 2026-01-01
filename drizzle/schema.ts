@@ -23,6 +23,10 @@ export const users = mysqlTable("users", {
   pqPublicKey: text("pqPublicKey"),
   // Dilithium public key for signature verification
   dilithiumPublicKey: text("dilithiumPublicKey"),
+  
+  // Terms of Service acceptance
+  tosAcceptedAt: timestamp("tosAcceptedAt"),
+  tosVersion: varchar("tosVersion", { length: 20 }),
 });
 
 export type User = typeof users.$inferSelect;
