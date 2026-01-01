@@ -272,6 +272,12 @@ router.get("/tradovate/callback", async (req, res) => {
       return res.redirect("/login?error=no_token");
     }
 
+    // Validate that we have a valid user ID from Tradovate
+    if (!tradovateUserId) {
+      console.error("[TradovateOAuth] No user ID in token response");
+      return res.redirect("/login?error=no_user_id");
+    }
+
     console.log(`[TradovateOAuth] Successfully obtained access token`);
     console.log(`[TradovateOAuth] User: ${userName} (ID: ${tradovateUserId})`);
 

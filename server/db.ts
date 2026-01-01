@@ -93,6 +93,12 @@ export async function getUserByOpenId(openId: string) {
   const db = await getDb();
   if (!db) return undefined;
 
+  // Validate openId to prevent queries with undefined or malformed values
+  if (!openId || openId.includes('undefined') || openId.includes('null')) {
+    console.warn(`[Database] Invalid openId detected: ${openId}`);
+    return undefined;
+  }
+
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
   return result.length > 0 ? result[0] : undefined;
 }
