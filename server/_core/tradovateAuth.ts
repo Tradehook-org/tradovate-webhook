@@ -436,11 +436,12 @@ router.get("/tradovate/callback", async (req, res) => {
       environment,
     });
 
-    // Set session cookie
+    // Set session cookie with proper options
     res.cookie("app_session_id", sessionToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "none",
+      secure: true, // Always secure for production
+      sameSite: "lax", // Use lax for same-site navigation
+      path: "/", // Ensure cookie is available on all paths
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
@@ -601,11 +602,12 @@ router.post("/login", async (req, res) => {
       environment,
     });
 
-    // Set cookie
+    // Set cookie with proper options
     res.cookie("app_session_id", sessionToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "none",
+      secure: true, // Always secure for production
+      sameSite: "lax", // Use lax for same-site navigation
+      path: "/", // Ensure cookie is available on all paths
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 

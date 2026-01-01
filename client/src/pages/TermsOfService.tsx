@@ -10,7 +10,25 @@ export default function TermsOfService() {
   const [hasAccepted, setHasAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // Check authentication status on mount
+  useEffect(() => {
+    fetch('/api/auth/session', { credentials: 'include' })
+      .then(res => res.json())
+      .then(data => {
+        setIsAuthenticated(data.authenticated === true);
+        if (!data.authenticated) {
+          // Not authenticated, redirect to login
+          window.location.href = '/login';
+        }
+      })
+      .catch(() => {
+        setIsAuthenticated(false);
+        window.location.href = '/login';
+      });
+  }, []);
 
   // Handle scroll events
   useEffect(() => {
@@ -34,57 +52,64 @@ export default function TermsOfService() {
     return () => container.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Simple direct function - no async complications
-  const handleAcceptClick = () => {
+  // Handle accept click using fetch with credentials
+  const handleAcceptClick = async () => {
     if (isLoading) return;
     if (!hasAccepted || !hasScrolledToBottom) return;
     
     setError(null);
     setIsLoading(true);
 
-    // Use XMLHttpRequest for maximum compatibility
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/auth/accept-tos', true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.withCredentials = true;
-    
-    xhr.onload = function() {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        // Success - redirect immediately
-        window.location.replace('/accounts');
+    try {
+      const response = await fetch('/api/auth/accept-tos', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include', // Important: include cookies
+        body: JSON.stringify({}),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        // Success - redirect to accounts
+        window.location.href = '/accounts';
       } else {
-        try {
-          const data = JSON.parse(xhr.responseText);
-          setError(data.error || 'Failed to accept Terms of Service');
-        } catch {
-          setError('Failed to accept Terms of Service');
-        }
+        setError(data.error || 'Failed to accept Terms of Service');
         setIsLoading(false);
       }
-    };
-    
-    xhr.onerror = function() {
+    } catch (err) {
       setError('Network error. Please try again.');
       setIsLoading(false);
-    };
-    
-    xhr.send(JSON.stringify({}));
+    }
   };
 
-  const handleDecline = () => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/auth/logout', true);
-    xhr.withCredentials = true;
-    xhr.onload = function() {
-      window.location.replace('/login');
-    };
-    xhr.onerror = function() {
-      window.location.replace('/login');
-    };
-    xhr.send();
+  const handleDecline = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch (e) {
+      // Ignore errors
+    }
+    window.location.href = '/login';
   };
 
   const canAccept = hasAccepted && hasScrolledToBottom && !isLoading;
+
+  // Show loading while checking authentication
+  if (isAuthenticated === null) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+        <div className="text-white flex items-center gap-2">
+          <Loader2 className="h-6 w-6 animate-spin" />
+          <span>Loading...</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -251,15 +276,11 @@ export default function TermsOfService() {
             >
               Decline & Logout
             </Button>
-            <button
+            <Button
               type="button"
               onClick={handleAcceptClick}
               disabled={!canAccept}
-              className={`flex-1 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors
-                ${canAccept 
-                  ? 'bg-teal-600 hover:bg-teal-700 text-white cursor-pointer' 
-                  : 'bg-teal-600/50 text-white/50 cursor-not-allowed'
-                }`}
+              className={`flex-1 ${canAccept ? 'bg-teal-600 hover:bg-teal-700' : 'bg-teal-600/50 cursor-not-allowed'}`}
             >
               {isLoading ? (
                 <>
@@ -272,7 +293,7 @@ export default function TermsOfService() {
                   Accept & Continue
                 </>
               )}
-            </button>
+            </Button>
           </div>
 
           {!hasScrolledToBottom && (
