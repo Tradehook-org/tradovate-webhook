@@ -20,7 +20,7 @@ export default function Home() {
 
   // Set page title for SEO
   useEffect(() => {
-    document.title = "Tradovate Webhook Platform - Secure TradingView Trade Automation";
+    document.title = "TradeHook - Secure TradingView Trade Automation";
   }, []);
 
   const features = [
@@ -70,7 +70,7 @@ export default function Home() {
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
             <Shield className="h-8 w-8 text-primary" />
-            <span className="text-xl font-bold">Tradovate Webhook</span>
+            <span className="text-xl font-bold">TradeHook</span>
           </div>
           <nav className="flex items-center gap-4">
             {loading ? (
@@ -283,7 +283,7 @@ export default function Home() {
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-muted-foreground" />
               <span className="text-sm text-muted-foreground">
-                Tradovate Webhook Platform
+                TradeHook
               </span>
             </div>
             <p className="text-sm text-muted-foreground">

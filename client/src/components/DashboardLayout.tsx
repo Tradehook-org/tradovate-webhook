@@ -75,7 +75,7 @@ export default function DashboardLayout({
           <div className="flex flex-col items-center gap-6">
             <Shield className="h-16 w-16 text-primary" />
             <h1 className="text-2xl font-semibold tracking-tight text-center">
-              Tradovate Webhook Platform
+              TradeHook
             </h1>
             <p className="text-sm text-muted-foreground text-center max-w-sm">
               Sign in to access your secure trading automation dashboard.
@@ -185,7 +185,7 @@ function DashboardLayoutContent({
                 <div className="flex items-center gap-2 min-w-0">
                   <Shield className="h-5 w-5 text-primary shrink-0" />
                   <span className="font-semibold tracking-tight truncate">
-                    Tradovate Webhook
+                    TradeHook
                   </span>
                 </div>
               ) : null}

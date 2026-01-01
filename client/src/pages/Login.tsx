@@ -51,7 +51,7 @@ export default function Login() {
           <Link href="/">
             <div className="flex items-center gap-2 cursor-pointer">
               <Shield className="h-10 w-10 text-primary" />
-              <span className="text-2xl font-bold">Tradovate Webhook</span>
+              <span className="text-2xl font-bold">TradeHook</span>
             </div>
           </Link>
         </div>
