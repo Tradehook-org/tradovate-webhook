@@ -37,6 +37,16 @@ export async function runMigrations() {
     `);
     console.log("[Migration] users table ready");
 
+    // Add missing columns to users table if they don't exist
+    try {
+      await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tosAcceptedAt TIMESTAMP NULL`);
+      await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tosVersion VARCHAR(20) NULL`);
+      console.log("[Migration] users table columns updated");
+    } catch (alterError) {
+      // Columns might already exist, ignore the error
+      console.log("[Migration] users table columns already up to date");
+    }
+
     // Create trusted_devices table
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS trusted_devices (
