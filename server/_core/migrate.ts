@@ -38,14 +38,28 @@ export async function runMigrations() {
     console.log("[Migration] users table ready");
 
     // Add missing columns to users table if they don't exist
+    // MySQL doesn't support IF NOT EXISTS for ADD COLUMN, so we check first
     try {
-      await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tosAcceptedAt TIMESTAMP NULL`);
-      await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS tosVersion VARCHAR(20) NULL`);
-      console.log("[Migration] users table columns updated");
-    } catch (alterError) {
-      // Columns might already exist, ignore the error
-      console.log("[Migration] users table columns already up to date");
+      const [columns] = await db.execute(sql`SHOW COLUMNS FROM users LIKE 'tosAcceptedAt'`);
+      if (!columns || (Array.isArray(columns) && columns.length === 0)) {
+        await db.execute(sql`ALTER TABLE users ADD COLUMN tosAcceptedAt TIMESTAMP NULL`);
+        console.log("[Migration] Added tosAcceptedAt column");
+      }
+    } catch (e) {
+      console.log("[Migration] tosAcceptedAt column check/add failed:", e);
     }
+    
+    try {
+      const [columns] = await db.execute(sql`SHOW COLUMNS FROM users LIKE 'tosVersion'`);
+      if (!columns || (Array.isArray(columns) && columns.length === 0)) {
+        await db.execute(sql`ALTER TABLE users ADD COLUMN tosVersion VARCHAR(20) NULL`);
+        console.log("[Migration] Added tosVersion column");
+      }
+    } catch (e) {
+      console.log("[Migration] tosVersion column check/add failed:", e);
+    }
+    
+    console.log("[Migration] users table columns verified");
 
     // Create trusted_devices table
     await db.execute(sql`
