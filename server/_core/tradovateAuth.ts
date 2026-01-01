@@ -328,7 +328,7 @@ router.get("/tradovate/callback", async (req, res) => {
           userId: user.id,
           publicKey: JSON.stringify(publicKey),
           privateKey: JSON.stringify(privateKey),
-          algorithm: 'kyber',
+          algorithm: 'kyber768',
           isActive: true,
         });
 
