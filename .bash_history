@@ -296,3 +296,160 @@ export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
 export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
 ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
 pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && curl -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{
+    "name": "MTROTTMAGATJR7",
+    "password": "ABbis6*6g!pk",
+    "appId": "Tradovate Webhook Platform",
+    "appVersion": "1.0.0",
+    "cid": 9176,
+    "sec": "2e11926c-af88-4894-831d-c30cabfed134",
+    "deviceId": "test-device-12345"
+  }' 2>&1
+source /home/ubuntu/.user_env && cd . && curl -X POST https://live.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{
+    "name": "MTROTTMAGATJR7",
+    "password": "ABbis6*6g!pk",
+    "appId": "Tradovate Webhook Platform",
+    "appVersion": "1.0.0",
+    "cid": 9176,
+    "sec": "2e11926c-af88-4894-831d-c30cabfed134",
+    "deviceId": "test-device-12345"
+  }' 2>&1
+source /home/ubuntu/.user_env && cd . && curl -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{
+    "name": "MTROTTMAGATJR7",
+    "password": "ABbis6*6g!pk",
+    "appId": "Tradovate Webhook Platform",
+    "appVersion": "1.0.0",
+    "cid": 9179,
+    "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d",
+    "deviceId": "test-device-12345"
+  }' 2>&1
+source /home/ubuntu/.user_env && cd . && curl -s -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{
+    "name": "MTROTTMAGATJR7",
+    "password": "ABbis6*6g!pk",
+    "appId": "Tradovate Webhook Platform",
+    "appVersion": "1.0.0",
+    "cid": 9179,
+    "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d",
+    "deviceId": "test-device-12345"
+  }' | cat
+source /home/ubuntu/.user_env && cd . && curl -s -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{
+    "name": "MTROTTMAGATJR7",
+    "password": "ABbis6*6g!pk",
+    "appId": "Tradovate Webhook Platform",
+    "appVersion": "1.0.0",
+    "cid": 9179,
+    "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d",
+    "deviceId": "test-device-12345"
+  }'
+source /home/ubuntu/.user_env && cd . && curl -v -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{"name": "MTROTTMAGATJR7", "password": "ABbis6*6g!pk", "appId": "Tradovate Webhook Platform", "appVersion": "1.0.0", "cid": 9179, "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d", "deviceId": "test-device-12345"}' 2>&1 | tail -20
+source /home/ubuntu/.user_env && cd . && curl -s -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{"name": "MTROTTMAGATJR7", "password": "ABbis6*6g!pk", "appId": "Tradovate Webhook Platform", "appVersion": "1.0.0", "cid": 9176, "sec": "2e11926c-af88-4894-831d-c30cabfed134", "deviceId": "test-device-12345"}'
+source /home/ubuntu/.user_env && cd . && curl -s -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{"name": "MTROTTMAGATJR7", "password": "ABbis6*6g!pk", "appId": "Tradovate Webhook Platform", "appVersion": "1.0.0", "cid": 9176, "sec": "2e11926c-af88-4894-831d-c30cabfed134", "deviceId": "test-device-12345"}' 2>/dev/null
+source /home/ubuntu/.user_env && cd . && sleep 5 && curl -s -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   -d '{"name": "MTROTTMAGATJR7", "password": "ABbis6*6g!pk", "appId": "Tradovate Webhook Platform", "appVersion": "1.0.0", "cid": 9179, "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d", "deviceId": "webhook-platform-device-001"}'
+source /home/ubuntu/.user_env && cd . && curl -s -X POST https://demo.tradovateapi.com/v1/auth/accesstokenrequest   -H "Content-Type: application/json"   -H "Accept: application/json"   --data-raw '{"name": "MTROTTMAGATJR7", "password": "ABbis6*6g!pk", "appId": "Tradovate Webhook Platform", "appVersion": "1.0.0", "cid": 9179, "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d", "deviceId": "webhook-platform-device-001"}'
+source /home/ubuntu/.user_env && cd . && cat > /tmp/test_tradovate.py << 'EOF'
+import requests
+import json
+
+url = "https://demo.tradovateapi.com/v1/auth/accesstokenrequest"
+
+payload = {
+    "name": "MTROTTMAGATJR7",
+    "password": "ABbis6*6g!pk",
+    "appId": "Tradovate Webhook Platform",
+    "appVersion": "1.0.0",
+    "cid": 9179,
+    "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d",
+    "deviceId": "webhook-platform-device-001"
+}
+
+headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+}
+
+response = requests.post(url, json=payload, headers=headers)
+print(f"Status: {response.status_code}")
+print(f"Response: {response.text}")
+EOF
+
+python3 /tmp/test_tradovate.py
+source /home/ubuntu/.user_env && cd . && sleep 30
+source /home/ubuntu/.user_env && cd . && sleep 60
+source /home/ubuntu/.user_env && cd . && sleep 90
+source /home/ubuntu/.user_env && cd . && sleep 120
+source /home/ubuntu/.user_env && cd . && curl -s -X POST "https://demo.tradovateapi.com/v1/auth/accesstokenrequest"  -H "accept: application/json"  -H "Content-Type: application/json"  -d '{
+   "name": "MTROTTMAGATJR7",
+   "password": "ABbis6*6g!pk",
+   "appId": "ManusTradehook",
+   "appVersion": "0.0.1",
+   "deviceId": "26689dfa-3db6-4cf3-4fb4-e1f9c8edede7",
+   "cid": "9176",
+   "sec": "2e11926c-af88-4894-831d-c30cabfed134"
+ }' | jq .
+source /home/ubuntu/.user_env && cd . && curl -s -X POST "https://demo.tradovateapi.com/v1/auth/accesstokenrequest"  -H "accept: application/json"  -H "Content-Type: application/json"  -d '{
+   "name": "MTROTTMAGATJR7",
+   "password": "ABbis6*6g!pk",
+   "appId": "ManusTradehook",
+   "appVersion": "0.0.1",
+   "deviceId": "26689dfa-3db6-4cf3-4fb4-e1f9c8edede7",
+   "cid": "9176",
+   "sec": "2e11926c-af88-4894-831d-c30cabfed134"
+ }'
+source /home/ubuntu/.user_env && cd . && curl -s -X POST "https://demo.tradovateapi.com/v1/auth/accesstokenrequest"  -H "accept: application/json"  -H "Content-Type: application/json"  -d '{
+   "name": "MTROTTMAGATJR7",
+   "password": "ABbis6*6g!pk",
+   "appId": "ManusTradehookAPIreg",
+   "appVersion": "0.0.1",
+   "deviceId": "26689dfa-3db6-4cf3-4fb4-e1f9c8edede7",
+   "cid": "9179",
+   "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d"
+ }'
+source /home/ubuntu/.user_env && cd . && curl -s -X POST "https://demo.tradovateapi.com/v1/auth/accesstokenrequest"  -H "accept: application/json"  -H "Content-Type: application/json"  -d '{
+   "name": "mtmgbs@tradehook.tech",
+   "password": "GR33nc0w!1",
+   "appId": "ManusTradehook",
+   "appVersion": "0.0.1",
+   "deviceId": "26689dfa-3db6-4cf3-4fb4-e1f9c8edede7",
+   "cid": "9176",
+   "sec": "2e11926c-af88-4894-831d-c30cabfed134"
+ }'
+source /home/ubuntu/.user_env && cd . && curl -s -X POST "https://demo.tradovateapi.com/v1/auth/accesstokenrequest"  -H "accept: application/json"  -H "Content-Type: application/json"  -d '{
+   "name": "mtmgbs@tradehook.tech",
+   "password": "GR33nc0w!1",
+   "appId": "ManusTradehookAPIreg",
+   "appVersion": "0.0.1",
+   "deviceId": "26689dfa-3db6-4cf3-4fb4-e1f9c8edede7",
+   "cid": "9179",
+   "sec": "2921b5a4-950d-41fe-95e9-17747db3f97d"
+ }'
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && sleep 120
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && sleep 120
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Fix JWT secret configuration - add jwtSecret to ENV" && git push https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git main

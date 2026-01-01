@@ -42,25 +42,8 @@ export default function Accounts() {
   });
 
   const handleConnectWithOAuth = () => {
-    // Redirect to Tradovate OAuth
-    const baseUrl = environment === 'demo' 
-      ? 'https://demo.tradovateapi.com/v1/auth/oauthtoken'
-      : 'https://live.tradovateapi.com/v1/auth/oauthtoken';
-    
-    const clientId = '9176'; // OAuth CID
-    const redirectUri = encodeURIComponent(`${window.location.origin}/api/auth/tradovate/callback`);
-    const state = crypto.randomUUID();
-    
-    // Store state and environment for callback verification
-    sessionStorage.setItem('tradovate_oauth_state', state);
-    sessionStorage.setItem('tradovate_oauth_env', environment);
-    
-    // Redirect to Tradovate OAuth
-    const oauthUrl = environment === 'demo'
-      ? `https://demo.tradovateapi.com/v1/auth/authorize?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&state=${state}`
-      : `https://live.tradovateapi.com/v1/auth/authorize?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&state=${state}`;
-    
-    window.location.href = oauthUrl;
+    // Redirect to our OAuth start endpoint which will redirect to Tradovate
+    window.location.href = `/api/auth/tradovate/start?environment=${environment}`;
   };
 
   const getStatusBadge = (status: string | null) => {
