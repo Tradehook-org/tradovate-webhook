@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { useEffect } from "react";
+import Footer from "@/components/Footer";
 
 export default function Home() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -277,21 +278,7 @@ export default function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-border/40 py-8">
-        <div className="container">
-          <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
-            <div className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">
-                TradeHook
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Secured with post-quantum cryptography
-            </p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

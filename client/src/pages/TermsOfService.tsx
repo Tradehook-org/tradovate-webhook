@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertTriangle, Shield, FileText, CheckCircle2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
+import Footer from "@/components/Footer";
 
 export default function TermsOfService() {
   const [, setLocation] = useLocation();
@@ -52,7 +53,8 @@ export default function TermsOfService() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center p-4">
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+      <div className="flex-1 flex items-center justify-center p-4">
       <Card className="w-full max-w-4xl bg-gray-800/50 border-gray-700 backdrop-blur-sm">
         <CardHeader className="text-center border-b border-gray-700 pb-6">
           <div className="flex justify-center mb-4">
@@ -226,6 +228,8 @@ export default function TermsOfService() {
           )}
         </CardFooter>
       </Card>
+      </div>
+      <Footer />
     </div>
   );
 }

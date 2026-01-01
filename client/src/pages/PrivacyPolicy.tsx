@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { ArrowLeft, Shield, Lock, Eye, Database, Mail, Globe } from "lucide-react";
+import Footer from "@/components/Footer";
 
 export default function PrivacyPolicy() {
   return (
@@ -158,11 +159,8 @@ export default function PrivacyPolicy() {
           </section>
         </div>
 
-        {/* Footer */}
-        <div className="mt-8 text-center text-gray-500 text-sm">
-          <p>© 2026 TradeHook. All rights reserved.</p>
-        </div>
       </div>
+      <Footer />
     </div>
   );
 }

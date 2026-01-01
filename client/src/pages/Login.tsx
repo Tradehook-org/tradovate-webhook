@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Shield, Loader2, ArrowLeft, AlertCircle, Info, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
+import Footer from "@/components/Footer";
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -46,7 +47,8 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div className="min-h-screen flex flex-col bg-background">
+      <div className="flex-1 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-8">
           <Link href="/">
@@ -182,6 +184,8 @@ export default function Login() {
           </CardFooter>
         </Card>
       </div>
+      </div>
+      <Footer />
     </div>
   );
 }
