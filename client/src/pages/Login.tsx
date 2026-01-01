@@ -25,6 +25,7 @@ export default function Login() {
         "invalid_state": "Session expired. Please try again.",
         "no_code": "Authorization was cancelled or failed.",
         "no_token": "Failed to get access token from Tradovate.",
+        "no_user_id": "Could not retrieve your Tradovate user ID. Please try again or contact support.",
         "oauth_start_failed": "Failed to start authentication. Please try again.",
         "callback_error": "Authentication callback failed. Please try again.",
         "invalid_response": "Invalid response from Tradovate. Please try again.",

@@ -264,19 +264,75 @@ router.get("/tradovate/callback", async (req, res) => {
     // Get the access token (handle both camelCase and snake_case)
     const accessToken = tokenData.accessToken || tokenData.access_token;
     const mdAccessToken = tokenData.mdAccessToken || tokenData.md_access_token;
-    const tradovateUserId = tokenData.userId || tokenData.user_id;
-    const userName = tokenData.name || `User_${tradovateUserId}`;
+    let tradovateUserId = tokenData.userId || tokenData.user_id;
+    let userName = tokenData.name;
 
     if (!accessToken) {
       console.error("[TradovateOAuth] No access token in response");
       return res.redirect("/login?error=no_token");
     }
 
-    // Validate that we have a valid user ID from Tradovate
+    // If userId is not in token response, fetch user info from API
     if (!tradovateUserId) {
-      console.error("[TradovateOAuth] No user ID in token response");
+      console.log("[TradovateOAuth] No userId in token response, fetching from /me endpoint...");
+      const apiUrl = environment === "demo" ? TRADOVATE_DEMO_URL : TRADOVATE_LIVE_URL;
+      try {
+        const meResponse = await fetch(`${apiUrl}/auth/me`, {
+          headers: {
+            "Authorization": `Bearer ${accessToken}`,
+            "Accept": "application/json",
+          },
+        });
+        
+        if (meResponse.ok) {
+          const meData = await meResponse.json();
+          console.log("[TradovateOAuth] /me response:", JSON.stringify(meData).substring(0, 500));
+          tradovateUserId = meData.userId || meData.id || meData.user_id;
+          userName = meData.name || meData.fullName || meData.username;
+        } else {
+          console.error(`[TradovateOAuth] /me endpoint failed: ${meResponse.status}`);
+        }
+      } catch (meError) {
+        console.error("[TradovateOAuth] Error fetching /me:", meError);
+      }
+    }
+
+    // If still no userId, try fetching accounts list
+    if (!tradovateUserId) {
+      console.log("[TradovateOAuth] Still no userId, trying /account/list endpoint...");
+      const apiUrl = environment === "demo" ? TRADOVATE_DEMO_URL : TRADOVATE_LIVE_URL;
+      try {
+        const accountsResponse = await fetch(`${apiUrl}/account/list`, {
+          headers: {
+            "Authorization": `Bearer ${accessToken}`,
+            "Accept": "application/json",
+          },
+        });
+        
+        if (accountsResponse.ok) {
+          const accountsData = await accountsResponse.json();
+          console.log("[TradovateOAuth] /account/list response:", JSON.stringify(accountsData).substring(0, 500));
+          if (Array.isArray(accountsData) && accountsData.length > 0) {
+            tradovateUserId = accountsData[0].userId;
+            userName = userName || accountsData[0].name;
+          }
+        } else {
+          console.error(`[TradovateOAuth] /account/list endpoint failed: ${accountsResponse.status}`);
+        }
+      } catch (accountsError) {
+        console.error("[TradovateOAuth] Error fetching /account/list:", accountsError);
+      }
+    }
+
+    // Final check for userId
+    if (!tradovateUserId) {
+      console.error("[TradovateOAuth] Could not determine user ID from any source");
+      console.error("[TradovateOAuth] Token data keys:", Object.keys(tokenData));
       return res.redirect("/login?error=no_user_id");
     }
+
+    // Set default username if still not found
+    userName = userName || `User_${tradovateUserId}`;
 
     console.log(`[TradovateOAuth] Successfully obtained access token`);
     console.log(`[TradovateOAuth] User: ${userName} (ID: ${tradovateUserId})`);
