@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AlertTriangle, Shield, FileText, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, Shield, FileText, CheckCircle2, Loader2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import Footer from "@/components/Footer";
 
@@ -11,24 +11,39 @@ export default function TermsOfService() {
   const [, setLocation] = useLocation();
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
   const [hasAccepted, setHasAccepted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const acceptTosMutation = useMutation({
     mutationFn: async () => {
+      console.log("[TOS] Starting accept TOS mutation...");
       const response = await fetch("/api/auth/accept-tos", {
         method: "POST",
         credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
       });
+      
+      console.log("[TOS] Response status:", response.status);
+      
       if (!response.ok) {
-        throw new Error("Failed to accept Terms of Service");
+        const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
+        console.error("[TOS] Error response:", errorData);
+        throw new Error(errorData.error || "Failed to accept Terms of Service");
       }
-      return response.json();
+      
+      const data = await response.json();
+      console.log("[TOS] Success response:", data);
+      return data;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log("[TOS] Mutation succeeded, redirecting to /accounts");
       setLocation("/accounts");
     },
-    onError: (error) => {
-      console.error("Failed to accept TOS:", error);
+    onError: (error: Error) => {
+      console.error("[TOS] Mutation failed:", error.message);
+      setError(error.message);
     },
   });
 
@@ -39,6 +54,7 @@ export default function TermsOfService() {
       // Check if scrolled to bottom (with 50px tolerance)
       const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50;
       if (isAtBottom && !hasScrolledToBottom) {
+        console.log("[TOS] Scrolled to bottom");
         setHasScrolledToBottom(true);
       }
     }
@@ -50,6 +66,7 @@ export default function TermsOfService() {
     if (container) {
       // Check if content is short enough that no scrolling is needed
       if (container.scrollHeight <= container.clientHeight + 50) {
+        console.log("[TOS] Content fits without scrolling, enabling checkbox");
         setHasScrolledToBottom(true);
       }
       
@@ -60,9 +77,13 @@ export default function TermsOfService() {
   }, [checkScrollPosition]);
 
   const handleAccept = () => {
-    if (hasAccepted && hasScrolledToBottom) {
-      acceptTosMutation.mutate();
-    }
+    console.log("[TOS] Accept button clicked");
+    console.log("[TOS] hasAccepted:", hasAccepted);
+    console.log("[TOS] hasScrolledToBottom:", hasScrolledToBottom);
+    console.log("[TOS] isPending:", acceptTosMutation.isPending);
+    
+    setError(null);
+    acceptTosMutation.mutate();
   };
 
   const handleDecline = () => {
@@ -71,6 +92,8 @@ export default function TermsOfService() {
       .then(() => setLocation("/login"))
       .catch(() => setLocation("/login"));
   };
+
+  const isButtonDisabled = !hasAccepted || !hasScrolledToBottom || acceptTosMutation.isPending;
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -202,12 +225,22 @@ export default function TermsOfService() {
         </CardContent>
 
         <CardFooter className="flex flex-col gap-4 border-t border-gray-700 pt-6">
+          {/* Error message */}
+          {error && (
+            <div className="w-full bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-300 text-sm">
+              {error}
+            </div>
+          )}
+
           {/* Checkbox */}
           <div className="flex items-start gap-3 w-full">
             <Checkbox
               id="accept-tos"
               checked={hasAccepted}
-              onCheckedChange={(checked) => setHasAccepted(checked === true)}
+              onCheckedChange={(checked) => {
+                console.log("[TOS] Checkbox changed:", checked);
+                setHasAccepted(checked === true);
+              }}
               disabled={!hasScrolledToBottom}
               className="mt-1"
             />
@@ -229,12 +262,16 @@ export default function TermsOfService() {
               Decline & Logout
             </Button>
             <Button
+              type="button"
               onClick={handleAccept}
-              disabled={!hasAccepted || !hasScrolledToBottom || acceptTosMutation.isPending}
+              disabled={isButtonDisabled}
               className="flex-1 bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {acceptTosMutation.isPending ? (
-                "Processing..."
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Processing...
+                </>
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4 mr-2" />
