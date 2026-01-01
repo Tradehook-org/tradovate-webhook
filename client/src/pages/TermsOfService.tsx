@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AlertTriangle, Shield, FileText, CheckCircle2, Loader2 } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
 import Footer from "@/components/Footer";
 
 export default function TermsOfService() {
@@ -12,40 +11,8 @@ export default function TermsOfService() {
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
   const [hasAccepted, setHasAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  const acceptTosMutation = useMutation({
-    mutationFn: async () => {
-      console.log("[TOS] Starting accept TOS mutation...");
-      const response = await fetch("/api/auth/accept-tos", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-      
-      console.log("[TOS] Response status:", response.status);
-      
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
-        console.error("[TOS] Error response:", errorData);
-        throw new Error(errorData.error || "Failed to accept Terms of Service");
-      }
-      
-      const data = await response.json();
-      console.log("[TOS] Success response:", data);
-      return data;
-    },
-    onSuccess: (data) => {
-      console.log("[TOS] Mutation succeeded, redirecting to /accounts");
-      setLocation("/accounts");
-    },
-    onError: (error: Error) => {
-      console.error("[TOS] Mutation failed:", error.message);
-      setError(error.message);
-    },
-  });
 
   const checkScrollPosition = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -76,24 +43,64 @@ export default function TermsOfService() {
     }
   }, [checkScrollPosition]);
 
-  const handleAccept = () => {
+  const handleAccept = async () => {
     console.log("[TOS] Accept button clicked");
     console.log("[TOS] hasAccepted:", hasAccepted);
     console.log("[TOS] hasScrolledToBottom:", hasScrolledToBottom);
-    console.log("[TOS] isPending:", acceptTosMutation.isPending);
+    
+    if (!hasAccepted || !hasScrolledToBottom || isLoading) {
+      console.log("[TOS] Conditions not met, returning");
+      return;
+    }
     
     setError(null);
-    acceptTosMutation.mutate();
+    setIsLoading(true);
+    
+    try {
+      console.log("[TOS] Making API call to /api/auth/accept-tos");
+      
+      const response = await fetch("/api/auth/accept-tos", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+      
+      console.log("[TOS] Response status:", response.status);
+      
+      const data = await response.json();
+      console.log("[TOS] Response data:", data);
+      
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to accept Terms of Service");
+      }
+      
+      console.log("[TOS] Success! Redirecting to /accounts");
+      
+      // Use window.location for more reliable navigation
+      window.location.href = "/accounts";
+      
+    } catch (err) {
+      console.error("[TOS] Error:", err);
+      const errorMessage = err instanceof Error ? err.message : "An unexpected error occurred";
+      setError(errorMessage);
+      setIsLoading(false);
+    }
   };
 
   const handleDecline = () => {
     // Log out and redirect to login
     fetch("/api/auth/logout", { method: "POST", credentials: "include" })
-      .then(() => setLocation("/login"))
-      .catch(() => setLocation("/login"));
+      .then(() => {
+        window.location.href = "/login";
+      })
+      .catch(() => {
+        window.location.href = "/login";
+      });
   };
 
-  const isButtonDisabled = !hasAccepted || !hasScrolledToBottom || acceptTosMutation.isPending;
+  const isButtonDisabled = !hasAccepted || !hasScrolledToBottom || isLoading;
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -267,7 +274,7 @@ export default function TermsOfService() {
               disabled={isButtonDisabled}
               className="flex-1 bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {acceptTosMutation.isPending ? (
+              {isLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                   Processing...
