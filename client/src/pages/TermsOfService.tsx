@@ -1,5 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { useLocation } from "wouter";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -7,100 +6,85 @@ import { AlertTriangle, Shield, FileText, CheckCircle2, Loader2 } from "lucide-r
 import Footer from "@/components/Footer";
 
 export default function TermsOfService() {
-  const [, setLocation] = useLocation();
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
   const [hasAccepted, setHasAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const checkScrollPosition = useCallback(() => {
-    const container = scrollContainerRef.current;
-    if (container) {
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      // Check if scrolled to bottom (with 50px tolerance)
-      const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50;
-      if (isAtBottom && !hasScrolledToBottom) {
-        console.log("[TOS] Scrolled to bottom");
-        setHasScrolledToBottom(true);
-      }
-    }
-  }, [hasScrolledToBottom]);
-
-  // Check scroll position on mount and when content loads
+  // Handle scroll events
   useEffect(() => {
     const container = scrollContainerRef.current;
-    if (container) {
-      // Check if content is short enough that no scrolling is needed
-      if (container.scrollHeight <= container.clientHeight + 50) {
-        console.log("[TOS] Content fits without scrolling, enabling checkbox");
+    if (!container) return;
+
+    const handleScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = container;
+      const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50;
+      if (isAtBottom) {
         setHasScrolledToBottom(true);
       }
-      
-      // Add scroll listener
-      container.addEventListener('scroll', checkScrollPosition);
-      return () => container.removeEventListener('scroll', checkScrollPosition);
-    }
-  }, [checkScrollPosition]);
+    };
 
-  const handleAccept = async () => {
-    console.log("[TOS] Accept button clicked");
-    console.log("[TOS] hasAccepted:", hasAccepted);
-    console.log("[TOS] hasScrolledToBottom:", hasScrolledToBottom);
-    
-    if (!hasAccepted || !hasScrolledToBottom || isLoading) {
-      console.log("[TOS] Conditions not met, returning");
-      return;
+    // Check if content fits without scrolling
+    if (container.scrollHeight <= container.clientHeight + 50) {
+      setHasScrolledToBottom(true);
     }
+
+    container.addEventListener('scroll', handleScroll);
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Simple direct function - no async complications
+  const handleAcceptClick = () => {
+    if (isLoading) return;
+    if (!hasAccepted || !hasScrolledToBottom) return;
     
     setError(null);
     setIsLoading(true);
+
+    // Use XMLHttpRequest for maximum compatibility
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/auth/accept-tos', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.withCredentials = true;
     
-    try {
-      console.log("[TOS] Making API call to /api/auth/accept-tos");
-      
-      const response = await fetch("/api/auth/accept-tos", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-      
-      console.log("[TOS] Response status:", response.status);
-      
-      const data = await response.json();
-      console.log("[TOS] Response data:", data);
-      
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to accept Terms of Service");
+    xhr.onload = function() {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        // Success - redirect immediately
+        window.location.replace('/accounts');
+      } else {
+        try {
+          const data = JSON.parse(xhr.responseText);
+          setError(data.error || 'Failed to accept Terms of Service');
+        } catch {
+          setError('Failed to accept Terms of Service');
+        }
+        setIsLoading(false);
       }
-      
-      console.log("[TOS] Success! Redirecting to /accounts");
-      
-      // Use window.location for more reliable navigation
-      window.location.href = "/accounts";
-      
-    } catch (err) {
-      console.error("[TOS] Error:", err);
-      const errorMessage = err instanceof Error ? err.message : "An unexpected error occurred";
-      setError(errorMessage);
+    };
+    
+    xhr.onerror = function() {
+      setError('Network error. Please try again.');
       setIsLoading(false);
-    }
+    };
+    
+    xhr.send(JSON.stringify({}));
   };
 
   const handleDecline = () => {
-    // Log out and redirect to login
-    fetch("/api/auth/logout", { method: "POST", credentials: "include" })
-      .then(() => {
-        window.location.href = "/login";
-      })
-      .catch(() => {
-        window.location.href = "/login";
-      });
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/auth/logout', true);
+    xhr.withCredentials = true;
+    xhr.onload = function() {
+      window.location.replace('/login');
+    };
+    xhr.onerror = function() {
+      window.location.replace('/login');
+    };
+    xhr.send();
   };
 
-  const isButtonDisabled = !hasAccepted || !hasScrolledToBottom || isLoading;
+  const canAccept = hasAccepted && hasScrolledToBottom && !isLoading;
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -124,7 +108,6 @@ export default function TermsOfService() {
           <div 
             ref={scrollContainerRef}
             className="h-[400px] overflow-y-auto p-6"
-            onScroll={checkScrollPosition}
           >
             <div className="space-y-6 text-gray-300 text-sm leading-relaxed pr-4">
               {/* Warning Banner */}
@@ -214,7 +197,7 @@ export default function TermsOfService() {
               <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
                 <h3 className="text-amber-300 font-semibold mb-2">Testing Requirement</h3>
                 <p className="text-amber-200/80">
-                  You acknowledge that all strategies should be tested in a supported paper or demo account before being used in a live trading environment. Testing is essential to confirm the correct behavior of signals, configurations, and risk settings. Live deployment without prior testing is done entirely at your own risk. TradeHook bears no responsibility for losses, errors, or unintended trades, whether or not paper testing was conducted.
+                  Before using TradeHook with live funds, you are strongly encouraged to test your strategies thoroughly in a demo or simulation environment. TradeHook is not responsible for losses incurred due to untested or improperly configured strategies.
                 </p>
               </div>
 
@@ -225,7 +208,7 @@ export default function TermsOfService() {
                 </div>
               )}
               
-              {/* End marker to ensure scroll detection works */}
+              {/* End marker */}
               <div className="h-1" />
             </div>
           </div>
@@ -245,7 +228,6 @@ export default function TermsOfService() {
               id="accept-tos"
               checked={hasAccepted}
               onCheckedChange={(checked) => {
-                console.log("[TOS] Checkbox changed:", checked);
                 setHasAccepted(checked === true);
               }}
               disabled={!hasScrolledToBottom}
@@ -262,17 +244,22 @@ export default function TermsOfService() {
           {/* Buttons */}
           <div className="flex gap-4 w-full">
             <Button
+              type="button"
               variant="outline"
               onClick={handleDecline}
               className="flex-1 border-gray-600 text-gray-300 hover:bg-gray-700"
             >
               Decline & Logout
             </Button>
-            <Button
+            <button
               type="button"
-              onClick={handleAccept}
-              disabled={isButtonDisabled}
-              className="flex-1 bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={handleAcceptClick}
+              disabled={!canAccept}
+              className={`flex-1 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors
+                ${canAccept 
+                  ? 'bg-teal-600 hover:bg-teal-700 text-white cursor-pointer' 
+                  : 'bg-teal-600/50 text-white/50 cursor-not-allowed'
+                }`}
             >
               {isLoading ? (
                 <>
@@ -285,7 +272,7 @@ export default function TermsOfService() {
                   Accept & Continue
                 </>
               )}
-            </Button>
+            </button>
           </div>
 
           {!hasScrolledToBottom && (
