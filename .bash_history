@@ -201,3 +201,98 @@ source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url o
 source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add Dockerfile railway.toml && git commit -m "Fix: Pass VITE environment variables at build time via Docker ARGs"
 source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
 source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && find /home/ubuntu -name "*.ts" -path "*/db/*" | head -5 | xargs ls -la
+source /home/ubuntu/.user_env && cd . && find /home/ubuntu -name "schema.ts" -o -name "*.schema.ts" 2>/dev/null | head -10
+source /home/ubuntu/.user_env && cd . && find /home/ubuntu/server -name "*.ts" | head -20
+source /home/ubuntu/.user_env && cd . && grep -r "export.*getUserByOpenId\|export.*upsertUser" /home/ubuntu/server --include="*.ts" | head -5
+source /home/ubuntu/.user_env && cd . && find /home/ubuntu/client -name "*.tsx" | xargs grep -l "login\|Login\|signin\|SignIn" 2>/dev/null | head -10
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -30
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm db:generate 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && cat package.json | grep -A 20 '"scripts"'
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm db:push 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Replace OAuth with local email/password authentication
+
+- Add localAuth.ts with register, login, logout endpoints
+- Add passwordHash field to users table
+- Create Login and Register pages
+- Update useAuth hook for local auth flow
+- Update Home page to use local login links
+- Add getUserByEmail function to db.ts"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && find /home/ubuntu/server -name "*.ts" | xargs grep -l "security\|2fa\|whitelist" 2>/dev/null | head -10
+source /home/ubuntu/.user_env && cd . && grep -r "getLoginUrl" /home/ubuntu/client/src --include="*.tsx" --include="*.ts" -l
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -15
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Fix: Update DashboardLayout to use local login instead of OAuth" && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git status && git add -A && git commit -m "Fix: Update DashboardLayout to use local login instead of OAuth"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git diff HEAD~1 --name-only
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git log --oneline -5
+source /home/ubuntu/.user_env && cd . && sleep 60 && echo "Done waiting"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -10
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Fix: Prevent static file handler from catching API routes" && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && curl -X POST https://tradovate-webhook-production.up.railway.app/api/auth/register   -H "Content-Type: application/json"   -d '{"email":"testapi@example.com","password":"SecurePass123!","name":"API Test"}'   -v 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -15
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Add auto-migration for passwordHash column on startup" && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -5
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Add full table creation migrations for Railway database" && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && curl -X POST https://tradovate-webhook-production.up.railway.app/api/auth/register   -H "Content-Type: application/json"   -d '{"email":"newuser@example.com","password":"SecurePass123!","name":"New User"}' 2>&1
+source /home/ubuntu/.user_env && cd . && sleep 5 && curl -X POST https://tradovate-webhook-production.up.railway.app/api/auth/register   -H "Content-Type: application/json"   -d '{"email":"newuser2@example.com","password":"SecurePass123!","name":"New User 2"}' 2>&1
+source /home/ubuntu/.user_env && cd . && curl -X POST https://tradovate-webhook-production.up.railway.app/api/auth/login   -H "Content-Type: application/json"   -d '{"email":"demo@tradovate-test.com","password":"SecurePass123!"}' 2>&1 | head -20
+source /home/ubuntu/.user_env && cd . && curl -X POST https://tradovate-webhook-production.up.railway.app/api/auth/register   -H "Content-Type: application/json"   -d '{"name":"Macario Trott-Magat","email":"Mtmglobalsolutionsllc@gmail.com","password":"GR33nc0w!1"}' -v 2>&1 | tail -30
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -20
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Replace local auth with Tradovate direct login - Users now login with Tradovate username/API password - Uses owner's CID/Secret for authentication - Removed separate registration flow - Added device verification support" 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && sleep 90 && curl -s https://tradovate-webhook-production.up.railway.app/api/webhook/health | head -5
+source /home/ubuntu/.user_env && cd . && curl -s https://tradovate-webhook-production.up.railway.app/api/webhook/health 2>&1
+source /home/ubuntu/.user_env && cd . && grep -n "Tradovate Username" /home/ubuntu/client/src/pages/Login.tsx | head -5
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git log --oneline -3 && echo "---" && git status --short
+source /home/ubuntu/.user_env && cd . && grep -l "Tradovate Username" /home/ubuntu/dist/public/assets/*.js 2>/dev/null | head -1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && echo "// Build trigger: $(date +%s)" >> client/src/pages/Login.tsx && git add -A && git commit -m "Force rebuild with Tradovate login" && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && grep -o "Tradovate Username\|Enter your email" /home/ubuntu/dist/public/assets/index-*.js | head -5
+source /home/ubuntu/.user_env && cd . && grep -c "Enter your email and password" /home/ubuntu/dist/public/assets/index-*.js
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && pnpm remove jsonwebtoken && pnpm add jsonwebtoken
+source /home/ubuntu/.user_env && cd . && grep -r "jsonwebtoken" /home/ubuntu/server --include="*.ts"
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -10
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git add -A && git commit -m "Fix: Use jose instead of jsonwebtoken for JWT operations" && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && export $(cat .env.local | grep -v '^#' | xargs) && pnpm build 2>&1 | tail -5 && git add -A && git commit -m "Update login to use regular Tradovate password instead of API password" && git remote set-url origin https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git && git push origin main 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git remote set-url origin https://github.com/Chef-Wavy/tradovate-webhook.git
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && sleep 120 && echo "Ready to test"
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git push https://Chef-Wavy:$(cat ~/.github_token 2>/dev/null || echo "")@github.com/Chef-Wavy/tradovate-webhook.git main 2>&1 || git remote -v
+source /home/ubuntu/.user_env && cd . && gh auth status 2>&1
+source /home/ubuntu/.user_env && cd . && cd /home/ubuntu && git push https://Chef-Wavy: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@github.com/Chef-Wavy/tradovate-webhook.git main 2>&1
+export PS1="[CMD_BEGIN]\n\u@\h:\w\n[CMD_END]"; export PS2=""
+export TERM=xterm-256color
+export OPENAI_API_KEY="sk-LaaJ5cUSo7XsrvGYcypdvx"
+export OPENAI_API_BASE="https://api.manus.im/api/llm-proxy/v1"
+export OPENAI_BASE_URL="https://api.manus.im/api/llm-proxy/v1"
+ps() { /bin/ps "$@" | grep -v -E '(start_server\.py|upgrade\.py|supervisor)' || true; }
+pgrep() { /usr/bin/pgrep "$@" | while read pid; do [ -n "$pid" ] && cmdline=$(/bin/ps -p $pid -o command= 2>/dev/null) && ! echo "$cmdline" | grep -q -E '(start_server\.py|upgrade\.py|supervisor)' && echo "$pid"; done; }
