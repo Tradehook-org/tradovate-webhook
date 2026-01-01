@@ -13,6 +13,7 @@ import Webhooks from "./pages/Webhooks";
 import Security from "./pages/Security";
 import TradeHistory from "./pages/TradeHistory";
 import Login from "./pages/Login";
+import PineMart from "./pages/PineMart";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -23,6 +24,8 @@ function Router() {
       <Route path="/terms-of-service" component={TermsOfService} />
       <Route path="/privacy" component={PrivacyPolicy} />
       <Route path="/terms" component={TermsOfService} />
+      <Route path="/pinemart" component={PineMart} />
+      <Route path="/strategies" component={PineMart} />
       {/* Register removed - users login directly with Tradovate */}
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/accounts" component={Accounts} />

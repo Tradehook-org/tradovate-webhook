@@ -10,7 +10,9 @@ import {
   Globe,
   ArrowRight,
   CheckCircle2,
-  Loader2
+  Loader2,
+  ExternalLink,
+  TrendingUp
 } from "lucide-react";
 import { Link } from "wouter";
 import { useEffect } from "react";
@@ -74,6 +76,12 @@ export default function Home() {
             <span className="text-xl font-bold">TradeHook</span>
           </div>
           <nav className="flex items-center gap-4">
+            <Link href="/pinemart">
+              <Button variant="ghost" className="text-emerald-400 hover:text-emerald-300">
+                <TrendingUp className="mr-2 h-4 w-4" />
+                PineMart
+              </Button>
+            </Link>
             {loading ? (
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             ) : isAuthenticated ? (
@@ -245,6 +253,46 @@ export default function Home() {
                   </p>
                 </CardContent>
               </Card>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* PineMart Section */}
+      <section className="border-t border-border/40 bg-gradient-to-r from-emerald-900/20 to-cyan-900/20 py-16">
+        <div className="container">
+          <div className="mx-auto max-w-4xl">
+            <div className="flex flex-col md:flex-row items-center gap-8">
+              <div className="flex-1">
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-emerald-400 text-sm mb-4">
+                  <TrendingUp className="w-4 h-4" />
+                  Strategy Marketplace
+                </div>
+                <h2 className="text-3xl font-bold mb-4">Discover Trading Strategies on PineMart</h2>
+                <p className="text-muted-foreground mb-6">
+                  Browse professional Pine Script algorithms, position calculators, and trading tools. 
+                  Purchase strategies and connect them directly to TradeHook for automated execution.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-4">
+                  <Link href="/pinemart">
+                    <Button className="bg-emerald-600 hover:bg-emerald-700">
+                      Explore PineMart
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <a href="https://pinemart.manus.space/" target="_blank" rel="noopener noreferrer">
+                    <Button variant="outline" className="border-emerald-600/50 text-emerald-400 hover:bg-emerald-600/10">
+                      Launch App
+                      <ExternalLink className="ml-2 h-4 w-4" />
+                    </Button>
+                  </a>
+                </div>
+              </div>
+              <div className="flex-shrink-0">
+                <div className="w-48 h-48 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+                  <TrendingUp className="w-24 h-24 text-emerald-400" />
+                </div>
+              </div>
             </div>
           </div>
         </div>
