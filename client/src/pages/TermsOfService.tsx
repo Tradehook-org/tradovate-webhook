@@ -1,9 +1,8 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertTriangle, Shield, FileText, CheckCircle2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import Footer from "@/components/Footer";
@@ -12,7 +11,7 @@ export default function TermsOfService() {
   const [, setLocation] = useLocation();
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
   const [hasAccepted, setHasAccepted] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const acceptTosMutation = useMutation({
     mutationFn: async () => {
@@ -33,16 +32,37 @@ export default function TermsOfService() {
     },
   });
 
-  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLDivElement;
-    const isAtBottom = target.scrollHeight - target.scrollTop <= target.clientHeight + 50;
-    if (isAtBottom) {
-      setHasScrolledToBottom(true);
+  const checkScrollPosition = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (container) {
+      const { scrollTop, scrollHeight, clientHeight } = container;
+      // Check if scrolled to bottom (with 50px tolerance)
+      const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50;
+      if (isAtBottom && !hasScrolledToBottom) {
+        setHasScrolledToBottom(true);
+      }
     }
-  };
+  }, [hasScrolledToBottom]);
+
+  // Check scroll position on mount and when content loads
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (container) {
+      // Check if content is short enough that no scrolling is needed
+      if (container.scrollHeight <= container.clientHeight + 50) {
+        setHasScrolledToBottom(true);
+      }
+      
+      // Add scroll listener
+      container.addEventListener('scroll', checkScrollPosition);
+      return () => container.removeEventListener('scroll', checkScrollPosition);
+    }
+  }, [checkScrollPosition]);
 
   const handleAccept = () => {
-    acceptTosMutation.mutate();
+    if (hasAccepted && hasScrolledToBottom) {
+      acceptTosMutation.mutate();
+    }
   };
 
   const handleDecline = () => {
@@ -71,10 +91,10 @@ export default function TermsOfService() {
         </CardHeader>
 
         <CardContent className="p-0">
-          <ScrollArea 
-            className="h-[400px] p-6" 
-            onScrollCapture={handleScroll}
-            ref={scrollRef}
+          <div 
+            ref={scrollContainerRef}
+            className="h-[400px] overflow-y-auto p-6"
+            onScroll={checkScrollPosition}
           >
             <div className="space-y-6 text-gray-300 text-sm leading-relaxed pr-4">
               {/* Warning Banner */}
@@ -174,8 +194,11 @@ export default function TermsOfService() {
                   ↓ Please scroll to read the complete terms ↓
                 </div>
               )}
+              
+              {/* End marker to ensure scroll detection works */}
+              <div className="h-1" />
             </div>
-          </ScrollArea>
+          </div>
         </CardContent>
 
         <CardFooter className="flex flex-col gap-4 border-t border-gray-700 pt-6">
@@ -190,7 +213,7 @@ export default function TermsOfService() {
             />
             <label
               htmlFor="accept-tos"
-              className={`text-sm ${hasScrolledToBottom ? 'text-gray-300' : 'text-gray-500'} cursor-pointer`}
+              className={`text-sm ${hasScrolledToBottom ? 'text-gray-300 cursor-pointer' : 'text-gray-500 cursor-not-allowed'}`}
             >
               I have read, understood, and agree to the Terms of Service. I acknowledge the risks of automated trading and accept full responsibility for my trading activity.
             </label>
@@ -208,7 +231,7 @@ export default function TermsOfService() {
             <Button
               onClick={handleAccept}
               disabled={!hasAccepted || !hasScrolledToBottom || acceptTosMutation.isPending}
-              className="flex-1 bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-50"
+              className="flex-1 bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {acceptTosMutation.isPending ? (
                 "Processing..."
