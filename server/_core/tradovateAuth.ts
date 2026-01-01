@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env";
-import { upsertUser, getUserByOpenId } from "../db";
+import { upsertUser, getUserByOpenId, createTradovateAccount, getTradovateAccountsByUser, createEncryptionKey, getEncryptionKeyById } from "../db";
 import crypto from "crypto";
+import { pqEncrypt, generateKeyPair } from "./pqCrypto";
 
 const router = Router();
 
@@ -70,8 +71,8 @@ interface TradovateAccountInfo {
   autoLiqProfileId: number;
   marginAccountType: string;
   legalStatus: string;
-  archived: boolean;
-  timestamp: string;
+  archived?: boolean;
+  timestamp?: string;
 }
 
 /**
@@ -114,7 +115,7 @@ async function verifySessionToken(token: string): Promise<Record<string, any> | 
 }
 
 /**
- * Get user's Tradovate accounts
+ * Get user's Tradovate accounts from API
  */
 async function getTradovateAccounts(
   accessToken: string,
@@ -123,6 +124,7 @@ async function getTradovateAccounts(
   const baseUrl = environment === "demo" ? TRADOVATE_DEMO_URL : TRADOVATE_LIVE_URL;
   
   try {
+    console.log(`[TradovateAuth] Fetching accounts from ${baseUrl}/account/list`);
     const response = await fetch(`${baseUrl}/account/list`, {
       method: "GET",
       headers: {
@@ -132,45 +134,17 @@ async function getTradovateAccounts(
     });
 
     if (response.ok) {
-      return await response.json();
+      const accounts = await response.json();
+      console.log(`[TradovateAuth] Found ${accounts.length} accounts`);
+      return accounts;
     }
     console.error(`[TradovateAuth] Failed to fetch accounts: ${response.status}`);
+    const errorText = await response.text();
+    console.error(`[TradovateAuth] Error response: ${errorText}`);
     return [];
   } catch (error) {
     console.error("[TradovateAuth] Error fetching accounts:", error);
     return [];
-  }
-}
-
-/**
- * Get user info from Tradovate
- */
-async function getTradovateUserInfo(
-  accessToken: string,
-  environment: "demo" | "live" = "demo"
-): Promise<{ id: number; name: string; email?: string } | null> {
-  const baseUrl = environment === "demo" ? TRADOVATE_DEMO_URL : TRADOVATE_LIVE_URL;
-  
-  try {
-    const response = await fetch(`${baseUrl}/user/item`, {
-      method: "GET",
-      headers: {
-        "Authorization": `Bearer ${accessToken}`,
-        "Accept": "application/json",
-      },
-    });
-
-    if (response.ok) {
-      const users = await response.json();
-      if (Array.isArray(users) && users.length > 0) {
-        return users[0];
-      }
-    }
-    console.error(`[TradovateAuth] Failed to fetch user info: ${response.status}`);
-    return null;
-  } catch (error) {
-    console.error("[TradovateAuth] Error fetching user info:", error);
-    return null;
   }
 }
 
@@ -289,7 +263,8 @@ router.get("/tradovate/callback", async (req, res) => {
     // Get the access token (handle both camelCase and snake_case)
     const accessToken = tokenData.accessToken || tokenData.access_token;
     const mdAccessToken = tokenData.mdAccessToken || tokenData.md_access_token;
-    const userId = tokenData.userId || tokenData.user_id;
+    const tradovateUserId = tokenData.userId || tokenData.user_id;
+    const userName = tokenData.name || `User_${tradovateUserId}`;
 
     if (!accessToken) {
       console.error("[TradovateOAuth] No access token in response");
@@ -297,16 +272,10 @@ router.get("/tradovate/callback", async (req, res) => {
     }
 
     console.log(`[TradovateOAuth] Successfully obtained access token`);
-
-    // Get user info from Tradovate
-    const userInfo = await getTradovateUserInfo(accessToken, environment);
-    const userName = userInfo?.name || tokenData.name || `User_${userId}`;
-    
-    // Get user's accounts
-    const accounts = await getTradovateAccounts(accessToken, environment);
+    console.log(`[TradovateOAuth] User: ${userName} (ID: ${tradovateUserId})`);
 
     // Create a unique openId based on Tradovate userId
-    const openId = `tradovate_${userId}_${environment}`;
+    const openId = `tradovate_${tradovateUserId}_${environment}`;
 
     // Get or create user in our database
     let user = await getUserByOpenId(openId);
@@ -316,7 +285,7 @@ router.get("/tradovate/callback", async (req, res) => {
       await upsertUser({
         openId,
         name: userName,
-        email: userInfo?.email || `${userName}@tradovate.local`,
+        email: `${userName}@tradovate.local`,
         loginMethod: "tradovate_oauth",
       });
       user = await getUserByOpenId(openId);
@@ -328,15 +297,78 @@ router.get("/tradovate/callback", async (req, res) => {
       });
     }
 
+    if (!user) {
+      console.error("[TradovateOAuth] Failed to create/get user");
+      return res.redirect("/login?error=user_creation_failed");
+    }
+
+    console.log(`[TradovateOAuth] User ID in our system: ${user.id}`);
+
+    // Fetch Tradovate accounts
+    const tradovateAccounts = await getTradovateAccounts(accessToken, environment);
+    console.log(`[TradovateOAuth] Fetched ${tradovateAccounts.length} Tradovate accounts`);
+
+    // Calculate token expiration
+    const expiresIn = tokenData.expires_in || 3600; // Default 1 hour
+    const tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
+
+    // Store each account in the database
+    if (tradovateAccounts.length > 0) {
+      try {
+        // Generate encryption key for this user's tokens
+        const { publicKey, privateKey } = generateKeyPair();
+        const keyId = crypto.randomBytes(16).toString('hex');
+        
+        // Store the encryption key
+        await createEncryptionKey({
+          keyId,
+          userId: user.id,
+          publicKey: JSON.stringify(publicKey),
+          privateKey: JSON.stringify(privateKey),
+          algorithm: 'kyber',
+          isActive: true,
+        });
+
+        // Encrypt the access tokens
+        const encryptedAccessToken = JSON.stringify(pqEncrypt(accessToken, publicKey));
+        const encryptedMdAccessToken = mdAccessToken ? JSON.stringify(pqEncrypt(mdAccessToken, publicKey)) : null;
+
+        for (const account of tradovateAccounts) {
+          console.log(`[TradovateOAuth] Storing account: ${account.name} (ID: ${account.id})`);
+          
+          await createTradovateAccount({
+            userId: user.id,
+            tradovateUserId: tradovateUserId,
+            tradovateAccountId: account.id,
+            accountName: account.name,
+            accountSpec: account.name,
+            environment: environment,
+            encryptedAccessToken,
+            encryptedMdAccessToken,
+            tokenExpiresAt,
+            encryptionKeyId: keyId,
+            isActive: true,
+            connectionStatus: 'connected',
+            lastConnected: new Date(),
+          });
+        }
+
+        console.log(`[TradovateOAuth] Successfully stored ${tradovateAccounts.length} accounts`);
+      } catch (dbError: any) {
+        console.error("[TradovateOAuth] Error storing accounts:", dbError);
+        // Continue anyway - user can re-connect later
+      }
+    } else {
+      console.log("[TradovateOAuth] No accounts found for this user");
+    }
+
     // Create JWT session token
     const sessionToken = await createSessionToken({
       openId,
       appId: ENV.appId,
       name: userName,
-      tradovateUserId: userId,
+      tradovateUserId,
       environment,
-      accessToken, // Store Tradovate token for API calls
-      mdAccessToken,
     });
 
     // Set session cookie
@@ -349,8 +381,8 @@ router.get("/tradovate/callback", async (req, res) => {
 
     console.log(`[TradovateOAuth] OAuth login successful for ${userName}`);
 
-    // Redirect to dashboard
-    res.redirect("/dashboard");
+    // Redirect to accounts page to show connected accounts
+    res.redirect("/accounts");
 
   } catch (error: any) {
     console.error("[TradovateOAuth] Callback error:", error);
@@ -449,7 +481,7 @@ async function authenticateWithTradovate(
  */
 router.post("/login", async (req, res) => {
   try {
-    const { username, password, environment = "demo", deviceId, pTicket } = req.body;
+    const { username, password, environment = "demo" } = req.body;
 
     if (!username || !password) {
       return res.status(400).json({ 
@@ -458,55 +490,45 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    console.log(`[TradovateAuth] Attempting login for user: ${username} (${environment})`);
+    const authResult = await authenticateWithTradovate(
+      username, 
+      password, 
+      environment as "demo" | "live"
+    );
 
-    const userAgent = req.headers['user-agent'];
-    const finalDeviceId = deviceId || generateDeviceId(username, userAgent);
-
-    const authResult = await authenticateWithTradovate(username, password, environment, finalDeviceId, pTicket);
-
-    if (!authResult.success || !authResult.data?.accessToken) {
-      console.log(`[TradovateAuth] Login failed for ${username}: ${authResult.error}`);
+    if (!authResult.success) {
       return res.status(401).json({ 
         success: false, 
-        error: authResult.error || "Invalid credentials",
-        needsVerification: authResult.data?.["p-ticket"] ? true : false,
-        pTicket: authResult.data?.["p-ticket"],
-        pTime: authResult.data?.["p-time"],
-        deviceId: finalDeviceId,
+        error: authResult.error 
       });
     }
 
-    const tradovateData = authResult.data;
-    const accounts = await getTradovateAccounts(tradovateData.accessToken!, environment);
+    const tradovateData = authResult.data!;
     const openId = `tradovate_${tradovateData.userId}_${environment}`;
-    
+    const userName = tradovateData.name || username;
+
+    // Get or create user
     let user = await getUserByOpenId(openId);
-    
     if (!user) {
       await upsertUser({
         openId,
-        name: tradovateData.name || username,
-        email: `${username}@tradovate.local`,
-        loginMethod: "tradovate",
+        name: userName,
+        email: `${userName}@tradovate.local`,
+        loginMethod: "tradovate_direct",
       });
       user = await getUserByOpenId(openId);
-    } else {
-      await upsertUser({
-        openId,
-        lastSignedIn: new Date(),
-      });
     }
 
+    // Create session token
     const sessionToken = await createSessionToken({
       openId,
       appId: ENV.appId,
-      name: tradovateData.name || username,
+      name: userName,
       tradovateUserId: tradovateData.userId,
       environment,
-      deviceId: finalDeviceId,
     });
 
+    // Set cookie
     res.cookie("app_session_id", sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -514,26 +536,13 @@ router.post("/login", async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    console.log(`[TradovateAuth] Login successful for ${username}`);
-
     return res.json({
       success: true,
-      message: "Login successful",
       user: {
-        id: user?.id,
-        name: tradovateData.name || username,
-        tradovateUserId: tradovateData.userId,
+        name: userName,
+        userId: tradovateData.userId,
         environment,
-        accounts: accounts.map(acc => ({
-          id: acc.id,
-          name: acc.name,
-          accountType: acc.accountType,
-          active: acc.active,
-        })),
       },
-      accessToken: tradovateData.accessToken,
-      mdAccessToken: tradovateData.mdAccessToken,
-      expirationTime: tradovateData.expirationTime,
     });
 
   } catch (error: any) {
@@ -550,28 +559,25 @@ router.post("/login", async (req, res) => {
  */
 router.post("/logout", (req, res) => {
   res.clearCookie("app_session_id");
-  return res.json({ success: true, message: "Logged out successfully" });
+  return res.json({ success: true });
 });
 
 /**
- * Check session endpoint
+ * Get current session
  */
 router.get("/session", async (req, res) => {
   try {
     const token = req.cookies?.app_session_id;
-    
     if (!token) {
       return res.json({ authenticated: false });
     }
 
-    const decoded = await verifySessionToken(token);
-    
-    if (!decoded) {
+    const payload = await verifySessionToken(token);
+    if (!payload) {
       return res.json({ authenticated: false });
     }
-    
-    const user = await getUserByOpenId(decoded.openId as string);
-    
+
+    const user = await getUserByOpenId(payload.openId as string);
     if (!user) {
       return res.json({ authenticated: false });
     }
@@ -581,19 +587,15 @@ router.get("/session", async (req, res) => {
       user: {
         id: user.id,
         name: user.name,
+        email: user.email,
         openId: user.openId,
-        tradovateUserId: decoded.tradovateUserId,
-        environment: decoded.environment,
+        environment: payload.environment,
       },
     });
-
   } catch (error) {
     return res.json({ authenticated: false });
   }
 });
 
-export function registerTradovateAuthRoutes(app: Router) {
-  app.use("/api/auth", router);
-}
-
+export default router;
 export { authenticateWithTradovate, getTradovateAccounts };
