@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env";
 import { upsertUser, getUserByOpenId, createTradovateAccount, getTradovateAccountsByUser, createEncryptionKey, getEncryptionKeyById } from "../db";
 import crypto from "crypto";
-import { pqEncrypt, generateKeyPair } from "./pqCrypto";
+import { pqEncrypt, generateKyberKeyPair } from "../crypto/pqc";
 
 const router = Router();
 
@@ -316,7 +316,9 @@ router.get("/tradovate/callback", async (req, res) => {
     if (tradovateAccounts.length > 0) {
       try {
         // Generate encryption key for this user's tokens
-        const { publicKey, privateKey } = generateKeyPair();
+        const keyPair = generateKyberKeyPair();
+        const publicKey = keyPair.publicKey;
+        const privateKey = keyPair.secretKey;
         const keyId = crypto.randomBytes(16).toString('hex');
         
         // Store the encryption key
