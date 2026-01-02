@@ -16,10 +16,13 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import Footer from "@/components/Footer";
+import LanguageSelector from "@/components/LanguageSelector";
 
 export default function Home() {
   const { user, loading, isAuthenticated } = useAuth();
+  const { t } = useTranslation();
 
   // Set page title for SEO
   useEffect(() => {
@@ -29,41 +32,41 @@ export default function Home() {
   const features = [
     {
       icon: Shield,
-      title: "Post-Quantum Security",
-      description: "CRYSTALS-Kyber encryption and Dilithium signatures protect your credentials against future quantum threats."
+      title: t('features.postQuantum'),
+      description: t('features.postQuantumDesc')
     },
     {
       icon: Lock,
-      title: "Two-Factor Authentication",
-      description: "Device fingerprinting and TOTP verification codes add an extra layer of security to your account."
+      title: t('features.twoFactor'),
+      description: t('features.twoFactorDesc')
     },
     {
       icon: Key,
-      title: "Encrypted API Keys",
-      description: "Your Tradovate credentials are encrypted at rest using quantum-resistant algorithms."
+      title: t('features.encryptedKeys'),
+      description: t('features.encryptedKeysDesc')
     },
     {
       icon: Globe,
-      title: "IP Whitelisting",
-      description: "Restrict webhook access to specific IP addresses for enhanced security control."
+      title: t('features.ipWhitelist'),
+      description: t('features.ipWhitelistDesc')
     },
     {
       icon: Webhook,
-      title: "Unique Webhook URLs",
-      description: "Generate unique webhook URLs for each strategy and Tradovate account combination."
+      title: t('features.uniqueWebhooks'),
+      description: t('features.uniqueWebhooksDesc')
     },
     {
       icon: Zap,
-      title: "Instant Trade Routing",
-      description: "TradingView alerts are parsed and routed to Tradovate in milliseconds."
+      title: t('features.instantRouting'),
+      description: t('features.instantRoutingDesc')
     }
   ];
 
   const steps = [
-    { step: 1, title: "Connect Account", description: "Link your Tradovate Demo or Live account securely" },
-    { step: 2, title: "Create Webhook", description: "Generate a unique webhook URL for your strategy" },
-    { step: 3, title: "Configure Alert", description: "Set up TradingView to send alerts to your webhook" },
-    { step: 4, title: "Trade Automatically", description: "Watch your trades execute in real-time" }
+    { step: 1, title: t('steps.step1Title'), description: t('steps.step1Desc') },
+    { step: 2, title: t('steps.step2Title'), description: t('steps.step2Desc') },
+    { step: 3, title: t('steps.step3Title'), description: t('steps.step3Desc') },
+    { step: 4, title: t('steps.step4Title'), description: t('steps.step4Desc') }
   ];
 
   return (
@@ -78,28 +81,29 @@ export default function Home() {
           <nav className="flex items-center gap-4">
             <Link href="/ninjatrader">
               <Button variant="ghost" className="text-orange-400 hover:text-orange-300">
-                NinjaTrader
+                {t('nav.ninjaTrader')}
               </Button>
             </Link>
             <Link href="/pinemart">
               <Button variant="ghost" className="text-emerald-400 hover:text-emerald-300">
                 <TrendingUp className="mr-2 h-4 w-4" />
-                PineMart
+                {t('nav.pineMart')}
               </Button>
             </Link>
+            <LanguageSelector />
             {loading ? (
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             ) : isAuthenticated ? (
               <Link href="/dashboard">
                 <Button>
-                  Dashboard
+                  {t('common.dashboard')}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
             ) : (
               <Link href="/login">
                 <Button>
-                  Sign In
+                  {t('common.signIn')}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
@@ -113,34 +117,33 @@ export default function Home() {
         <div className="mx-auto max-w-4xl text-center">
           <div className="mb-4 inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
             <Shield className="mr-2 h-4 w-4" />
-            Quantum-Secure Trading Automation
+            {t('home.badge')}
           </div>
           <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
-            Route TradingView Alerts to{" "}
-            <span className="text-primary">Tradovate</span>
+            {t('home.title')}{" "}
+            <span className="text-primary">{t('home.titleHighlight')}</span>
           </h1>
           <p className="mb-8 text-lg text-muted-foreground md:text-xl">
-            A secure webhook bridge that connects your TradingView strategies to Tradovate 
-            with enterprise-grade post-quantum cryptography, 2FA, and IP whitelisting.
+            {t('home.subtitle')}
           </p>
           <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
             {isAuthenticated ? (
               <Link href="/dashboard">
                 <Button size="lg" className="w-full sm:w-auto">
-                  Go to Dashboard
+                  {t('home.goToDashboard')}
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
             ) : (
               <Link href="/login">
                 <Button size="lg" className="w-full sm:w-auto">
-                  Sign In with Tradovate
+                  {t('home.signInWithTradovate')}
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
             )}
             <Button size="lg" variant="outline" className="w-full sm:w-auto">
-              View Documentation
+              {t('common.viewDocumentation')}
             </Button>
           </div>
         </div>
@@ -150,7 +153,7 @@ export default function Home() {
       <section className="border-y border-border/40 bg-muted/30 py-16">
         <div className="container">
           <div className="mx-auto max-w-4xl">
-            <h2 className="mb-8 text-center text-2xl font-bold">Supported Alert Format</h2>
+            <h2 className="mb-8 text-center text-2xl font-bold">{t('home.supportedFormat')}</h2>
             <Card className="bg-background">
               <CardContent className="p-6">
                 <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-sm">
@@ -164,8 +167,7 @@ export default function Home() {
 }`}
                 </pre>
                 <p className="mt-4 text-sm text-muted-foreground">
-                  Copy this JSON template into your TradingView alert message. The webhook will 
-                  automatically parse these fields and route the trade to your connected Tradovate account.
+                  {t('home.formatDescription')}
                 </p>
               </CardContent>
             </Card>
@@ -177,9 +179,9 @@ export default function Home() {
       <section className="py-24">
         <div className="container">
           <div className="mx-auto mb-16 max-w-2xl text-center">
-            <h2 className="mb-4 text-3xl font-bold">Enterprise-Grade Security</h2>
+            <h2 className="mb-4 text-3xl font-bold">{t('home.securityTitle')}</h2>
             <p className="text-muted-foreground">
-              Built with the latest cryptographic standards to protect your trading operations.
+              {t('home.securitySubtitle')}
             </p>
           </div>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -206,9 +208,9 @@ export default function Home() {
       <section className="border-t border-border/40 bg-muted/30 py-24">
         <div className="container">
           <div className="mx-auto mb-16 max-w-2xl text-center">
-            <h2 className="mb-4 text-3xl font-bold">How It Works</h2>
+            <h2 className="mb-4 text-3xl font-bold">{t('home.howItWorks')}</h2>
             <p className="text-muted-foreground">
-              Get started in minutes with our simple four-step process.
+              {t('home.howItWorksSubtitle')}
             </p>
           </div>
           <div className="mx-auto grid max-w-4xl gap-8 md:grid-cols-2 lg:grid-cols-4">
@@ -234,13 +236,12 @@ export default function Home() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CheckCircle2 className="h-5 w-5 text-green-500" />
-                    Demo Environment
+                    {t('environments.demoTitle')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Test your strategies risk-free with Tradovate's simulation environment. 
-                    Perfect for developing and validating your trading systems.
+                    {t('environments.demoDesc')}
                   </p>
                 </CardContent>
               </Card>
@@ -248,13 +249,12 @@ export default function Home() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CheckCircle2 className="h-5 w-5 text-blue-500" />
-                    Live Environment
+                    {t('environments.liveTitle')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground">
-                    Execute real trades with your funded Tradovate account. 
-                    Full support for all order types and risk management features.
+                    {t('environments.liveDesc')}
                   </p>
                 </CardContent>
               </Card>
@@ -271,23 +271,22 @@ export default function Home() {
               <div className="flex-1">
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-emerald-400 text-sm mb-4">
                   <TrendingUp className="w-4 h-4" />
-                  Strategy Marketplace
+                  {t('pineMart.badge')}
                 </div>
-                <h2 className="text-3xl font-bold mb-4">Discover Trading Strategies on PineMart</h2>
+                <h2 className="text-3xl font-bold mb-4">{t('pineMart.title')}</h2>
                 <p className="text-muted-foreground mb-6">
-                  Browse professional Pine Script algorithms, position calculators, and trading tools. 
-                  Purchase strategies and connect them directly to TradeHook for automated execution.
+                  {t('pineMart.description')}
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4">
                   <Link href="/pinemart">
                     <Button className="bg-emerald-600 hover:bg-emerald-700">
-                      Explore PineMart
+                      {t('pineMart.explore')}
                       <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
                   </Link>
                   <a href="https://pinemart.manus.space/" target="_blank" rel="noopener noreferrer">
                     <Button variant="outline" className="border-emerald-600/50 text-emerald-400 hover:bg-emerald-600/10">
-                      Launch App
+                      {t('pineMart.launchApp')}
                       <ExternalLink className="ml-2 h-4 w-4" />
                     </Button>
                   </a>
@@ -307,21 +306,21 @@ export default function Home() {
       <section className="border-t border-border/40 bg-primary/5 py-24">
         <div className="container">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="mb-4 text-3xl font-bold">Ready to Automate Your Trading?</h2>
+            <h2 className="mb-4 text-3xl font-bold">{t('home.ctaTitle')}</h2>
             <p className="mb-8 text-muted-foreground">
-              Join traders who trust our quantum-secure platform for their automated trading needs.
+              {t('home.ctaSubtitle')}
             </p>
             {isAuthenticated ? (
               <Link href="/dashboard">
                 <Button size="lg">
-                  Go to Dashboard
+                  {t('home.goToDashboard')}
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
             ) : (
               <Link href="/login">
                 <Button size="lg">
-                  Sign In with Tradovate
+                  {t('home.signInWithTradovate')}
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>

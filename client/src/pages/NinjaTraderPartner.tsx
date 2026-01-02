@@ -12,9 +12,13 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
+import LanguageSelector from "@/components/LanguageSelector";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 export default function NinjaTraderPartner() {
+  const { t } = useTranslation();
+
   // Set page title for SEO
   useEffect(() => {
     document.title = "NinjaTrader Partner | TradeHook - Secure Trading Automation";
@@ -23,23 +27,23 @@ export default function NinjaTraderPartner() {
   const ninjaTraderFeatures = [
     {
       icon: Monitor,
-      title: "Real-time Futures Data",
-      description: "Access live market data for informed trading decisions"
+      title: t('ninjaTrader.realTimeData'),
+      description: t('ninjaTrader.realTimeDataDesc')
     },
     {
       icon: BarChart3,
-      title: "Advanced Charting",
-      description: "Professional charting tools with the ability to trade directly from your charts"
+      title: t('ninjaTrader.advancedCharting'),
+      description: t('ninjaTrader.advancedChartingDesc')
     },
     {
       icon: Play,
-      title: "Trade Simulator",
-      description: "Practice trading strategies risk-free with simulated trading"
+      title: t('ninjaTrader.tradeSimulator'),
+      description: t('ninjaTrader.tradeSimulatorDesc')
     },
     {
       icon: Zap,
-      title: "Strategy Development",
-      description: "High performance backtesting engine to analyze your trading strategies on historical data"
+      title: t('ninjaTrader.strategyDev'),
+      description: t('ninjaTrader.strategyDevDesc')
     }
   ];
 
@@ -56,11 +60,12 @@ export default function NinjaTraderPartner() {
           </Link>
           <nav className="flex items-center gap-4">
             <Link href="/">
-              <Button variant="ghost">Home</Button>
+              <Button variant="ghost">{t('common.home')}</Button>
             </Link>
+            <LanguageSelector />
             <Link href="/login">
               <Button>
-                Sign In
+                {t('common.signIn')}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
@@ -78,8 +83,8 @@ export default function NinjaTraderPartner() {
               className="h-16 md:h-20 object-contain"
             />
             <div className="text-center md:text-left">
-              <p className="text-lg font-semibold text-orange-400">Official NinjaTrader Ecosystem Partner</p>
-              <p className="text-sm text-muted-foreground">TradeHook is a proud member of the NinjaTrader Ecosystem</p>
+              <p className="text-lg font-semibold text-orange-400">{t('ninjaTrader.partnerBadge')}</p>
+              <p className="text-sm text-muted-foreground">{t('ninjaTrader.partnerSubtitle')}</p>
             </div>
           </div>
         </div>
@@ -105,10 +110,9 @@ export default function NinjaTraderPartner() {
                 alt="NinjaTrader" 
                 className="h-12 mb-6"
               />
-              <h1 className="text-3xl font-bold mb-4">Our Recommended Trading Platform</h1>
+              <h1 className="text-3xl font-bold mb-4">{t('ninjaTrader.recommendedPlatform')}</h1>
               <p className="text-lg text-muted-foreground mb-6">
-                NinjaTrader® is our #1 recommended trading platform preferred by traders worldwide 
-                including our clients.
+                {t('ninjaTrader.platformDescription')}
               </p>
               
               <p className="font-semibold mb-4">
@@ -118,27 +122,27 @@ export default function NinjaTraderPartner() {
                   rel="noopener noreferrer"
                   className="text-orange-400 hover:text-orange-300 underline"
                 >
-                  Download NinjaTrader
+                  {t('ninjaTrader.downloadNinjaTrader')}
                 </a>
-                {" "}& receive immediate FREE access to:
+                {" "}{t('ninjaTrader.downloadAndReceive')}
               </p>
               
               <ul className="space-y-3 mb-8">
                 <li className="flex items-start gap-3">
                   <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Simulated trading with real-time futures data</span>
+                  <span>{t('ninjaTrader.feature1')}</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Advanced charting including ability to trade directly from your charts</span>
+                  <span>{t('ninjaTrader.feature2')}</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>High performance backtesting engine to analyze your trading strategies on historical data</span>
+                  <span>{t('ninjaTrader.feature3')}</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>Advanced Trade Management featuring automatically submitted stop orders, target orders, and trailing stops</span>
+                  <span>{t('ninjaTrader.feature4')}</span>
                 </li>
               </ul>
 
@@ -148,7 +152,7 @@ export default function NinjaTraderPartner() {
                 rel="noopener noreferrer"
               >
                 <Button size="lg" className="bg-orange-500 hover:bg-orange-600 text-white">
-                  Get Started for FREE!
+                  {t('ninjaTrader.getStartedFree')}
                   <ExternalLink className="ml-2 h-5 w-5" />
                 </Button>
               </a>
@@ -162,22 +166,19 @@ export default function NinjaTraderPartner() {
         <div className="container">
           <div className="mx-auto max-w-4xl text-center">
             <p className="text-lg text-muted-foreground mb-6">
-              NinjaTrader's award-winning trading platform is consistently voted an industry leader 
-              by the trading community. Featuring 1000s of Apps & Add-Ons for unlimited customization, 
-              NinjaTrader is used by over <span className="font-bold text-foreground">1.9 million traders</span> for 
-              advanced market analysis, professional charting and fast order execution.
+              {t('ninjaTrader.platformStats')} <span className="font-bold text-foreground">{t('ninjaTrader.traderCount')}</span> {t('ninjaTrader.platformStatsEnd')}
             </p>
             <p className="text-muted-foreground">
-              For new traders, start preparing for the live markets with a free{" "}
+              {t('ninjaTrader.newTraders')}{" "}
               <a 
                 href="https://ninjatrader.com/Simulate" 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="text-orange-400 hover:text-orange-300 underline"
               >
-                trading simulator
+                {t('ninjaTrader.tradingSimulator')}
               </a>
-              {" "}featuring real-time market data.
+              {" "}{t('ninjaTrader.newTradersEnd')}
             </p>
           </div>
         </div>
@@ -187,9 +188,9 @@ export default function NinjaTraderPartner() {
       <section className="py-16">
         <div className="container">
           <div className="mx-auto mb-12 max-w-2xl text-center">
-            <h2 className="mb-4 text-3xl font-bold">Platform Features</h2>
+            <h2 className="mb-4 text-3xl font-bold">{t('ninjaTrader.platformFeatures')}</h2>
             <p className="text-muted-foreground">
-              Everything you need for professional trading
+              {t('ninjaTrader.platformFeaturesSubtitle')}
             </p>
           </div>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -217,10 +218,9 @@ export default function NinjaTraderPartner() {
         <div className="container">
           <div className="mx-auto max-w-4xl">
             <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold mb-4">Seamless Integration with TradeHook</h2>
+              <h2 className="text-3xl font-bold mb-4">{t('ninjaTrader.integrationTitle')}</h2>
               <p className="text-muted-foreground">
-                Connect your NinjaTrader/Tradovate account to TradeHook and automate your 
-                TradingView strategies with enterprise-grade security.
+                {t('ninjaTrader.integrationSubtitle')}
               </p>
             </div>
             
@@ -229,12 +229,12 @@ export default function NinjaTraderPartner() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500 text-white text-sm font-bold">1</span>
-                    Connect Account
+                    {t('ninjaTrader.connectAccount')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    Link your Tradovate Demo or Live account securely via OAuth
+                    {t('ninjaTrader.connectAccountDesc')}
                   </p>
                 </CardContent>
               </Card>
@@ -243,12 +243,12 @@ export default function NinjaTraderPartner() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500 text-white text-sm font-bold">2</span>
-                    Create Webhook
+                    {t('ninjaTrader.createWebhook')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    Generate a unique webhook URL for your trading strategy
+                    {t('ninjaTrader.createWebhookDesc')}
                   </p>
                 </CardContent>
               </Card>
@@ -257,12 +257,12 @@ export default function NinjaTraderPartner() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500 text-white text-sm font-bold">3</span>
-                    Automate Trades
+                    {t('ninjaTrader.automateTrades')}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    TradingView alerts execute instantly on your Tradovate account
+                    {t('ninjaTrader.automateTradesDesc')}
                   </p>
                 </CardContent>
               </Card>
@@ -271,7 +271,7 @@ export default function NinjaTraderPartner() {
             <div className="text-center mt-12">
               <Link href="/login">
                 <Button size="lg">
-                  Start Trading with TradeHook
+                  {t('ninjaTrader.startTrading')}
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
@@ -284,9 +284,9 @@ export default function NinjaTraderPartner() {
       <section className="py-16">
         <div className="container">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="mb-4 text-3xl font-bold">Ready to Get Started?</h2>
+            <h2 className="mb-4 text-3xl font-bold">{t('ninjaTrader.readyToStart')}</h2>
             <p className="mb-8 text-muted-foreground">
-              Download NinjaTrader for free and start your trading journey today.
+              {t('ninjaTrader.readyToStartSubtitle')}
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a 
@@ -295,7 +295,7 @@ export default function NinjaTraderPartner() {
                 rel="noopener noreferrer"
               >
                 <Button size="lg" className="bg-orange-500 hover:bg-orange-600 text-white w-full sm:w-auto">
-                  Download NinjaTrader
+                  {t('ninjaTrader.downloadNinjaTrader')}
                   <ExternalLink className="ml-2 h-5 w-5" />
                 </Button>
               </a>
@@ -305,7 +305,7 @@ export default function NinjaTraderPartner() {
                 rel="noopener noreferrer"
               >
                 <Button size="lg" variant="outline" className="w-full sm:w-auto">
-                  Try Trading Simulator
+                  {t('ninjaTrader.trySimulator')}
                   <ExternalLink className="ml-2 h-5 w-5" />
                 </Button>
               </a>
