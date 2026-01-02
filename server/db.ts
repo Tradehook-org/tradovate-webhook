@@ -934,11 +934,17 @@ export async function getSubscriptionByUser(userId: number): Promise<Subscriptio
   const db = await getDb();
   if (!db) return undefined;
 
-  const result = await db.select()
-    .from(subscriptions)
-    .where(eq(subscriptions.userId, userId))
-    .limit(1);
-  return result[0];
+  try {
+    const result = await db.select()
+      .from(subscriptions)
+      .where(eq(subscriptions.userId, userId))
+      .limit(1);
+    return result[0];
+  } catch (error: any) {
+    // Table might not exist yet
+    console.error('getSubscriptionByUser error:', error.message);
+    return undefined;
+  }
 }
 
 export async function getSubscriptionByStripeCustomerId(customerId: string): Promise<Subscription | undefined> {
