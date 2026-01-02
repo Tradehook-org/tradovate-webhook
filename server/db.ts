@@ -1,5 +1,6 @@
 import { eq, and, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import mysql from "mysql2/promise";
 import { 
   InsertUser, users, 
   tradovateAccounts, InsertTradovateAccount, TradovateAccount,
@@ -15,17 +16,52 @@ import {
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
+let _pool: mysql.Pool | null = null;
+
+// ============================================================================
+// CONNECTION POOLING CONFIGURATION
+// Optimized for high-frequency polling (NinjaTrader 500ms intervals)
+// ============================================================================
+const POOL_CONFIG = {
+  connectionLimit: 20,        // Max concurrent connections
+  queueLimit: 50,             // Max queued connection requests
+  waitForConnections: true,   // Wait for available connection
+  connectTimeout: 10000,      // 10 second connection timeout
+  acquireTimeout: 10000,      // 10 second acquire timeout
+  idleTimeout: 60000,         // Close idle connections after 60s
+  enableKeepAlive: true,      // Keep connections alive
+  keepAliveInitialDelay: 10000, // Initial keep-alive delay
+};
 
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      // Create connection pool for better performance
+      if (!_pool) {
+        _pool = mysql.createPool({
+          uri: process.env.DATABASE_URL,
+          ...POOL_CONFIG,
+        });
+        
+        // Test connection
+        const conn = await _pool.getConnection();
+        conn.release();
+        console.log('[Database] Connection pool initialized with', POOL_CONFIG.connectionLimit, 'connections');
+      }
+      
+      _db = drizzle(_pool);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
+      _pool = null;
     }
   }
   return _db;
+}
+
+// Get raw pool for direct queries (used in migrations)
+export function getPool() {
+  return _pool;
 }
 
 // ==================== User Operations ====================

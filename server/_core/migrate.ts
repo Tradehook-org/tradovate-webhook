@@ -344,6 +344,164 @@ export async function runMigrations() {
       console.log("[Migration] audit_logs enum update failed (may already be updated):", e);
     }
 
+    // ============================================================================
+    // NinjaTrader Tables
+    // ============================================================================
+    
+    // Create ninjatrader_brokers table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS ninjatrader_brokers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        brokerName VARCHAR(128) NOT NULL,
+        accountName VARCHAR(128),
+        apiKey VARCHAR(64) NOT NULL UNIQUE,
+        apiKeyHash VARCHAR(128),
+        environment ENUM('demo', 'live') DEFAULT 'demo' NOT NULL,
+        pollingIntervalMs INT DEFAULT 500,
+        maxSignalAgeSeconds INT DEFAULT 30,
+        isActive BOOLEAN DEFAULT TRUE NOT NULL,
+        lastPolledAt TIMESTAMP NULL,
+        lastExecutedAt TIMESTAMP NULL,
+        connectionStatus ENUM('connected', 'disconnected', 'error') DEFAULT 'disconnected',
+        totalSignalsReceived INT DEFAULT 0,
+        totalSignalsExecuted INT DEFAULT 0,
+        totalSignalsFailed INT DEFAULT 0,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] ninjatrader_brokers table ready");
+
+    // Create ninjatrader_signals table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS ninjatrader_signals (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        brokerId INT NOT NULL,
+        webhookId INT,
+        signalId VARCHAR(64) NOT NULL UNIQUE,
+        action ENUM('buy', 'sell', 'close', 'cancel') NOT NULL,
+        symbol VARCHAR(32) NOT NULL,
+        ninjatraderSymbol VARCHAR(32),
+        quantity INT NOT NULL DEFAULT 1,
+        orderType ENUM('market', 'limit', 'stop', 'stop_limit') DEFAULT 'market',
+        limitPrice TEXT,
+        stopPrice TEXT,
+        rawPayload TEXT,
+        alertPrice TEXT,
+        alertTime VARCHAR(64),
+        status ENUM('pending', 'delivered', 'acknowledged', 'executing', 'filled', 'partial', 'rejected', 'expired', 'cancelled', 'error') DEFAULT 'pending' NOT NULL,
+        ninjatraderOrderId VARCHAR(64),
+        filledQuantity INT,
+        filledPrice TEXT,
+        executionTime TIMESTAMP NULL,
+        errorMessage TEXT,
+        retryCount INT DEFAULT 0,
+        maxRetries INT DEFAULT 3,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        deliveredAt TIMESTAMP NULL,
+        acknowledgedAt TIMESTAMP NULL,
+        completedAt TIMESTAMP NULL,
+        expiresAt TIMESTAMP NULL
+      )
+    `);
+    console.log("[Migration] ninjatrader_signals table ready");
+
+    // Create ninjatrader_webhooks table
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS ninjatrader_webhooks (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        brokerId INT NOT NULL,
+        webhookToken VARCHAR(64) NOT NULL UNIQUE,
+        strategyName VARCHAR(128) NOT NULL,
+        strategyDescription TEXT,
+        symbolOverride VARCHAR(32),
+        defaultQuantity INT DEFAULT 1,
+        useAlertQuantity BOOLEAN DEFAULT TRUE NOT NULL,
+        maxQuantity INT,
+        orderType ENUM('market', 'limit', 'stop', 'stop_limit') DEFAULT 'market',
+        isActive BOOLEAN DEFAULT TRUE NOT NULL,
+        totalExecutions INT DEFAULT 0,
+        successfulExecutions INT DEFAULT 0,
+        failedExecutions INT DEFAULT 0,
+        lastExecutedAt TIMESTAMP NULL,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP NOT NULL
+      )
+    `);
+    console.log("[Migration] ninjatrader_webhooks table ready");
+
+    // ============================================================================
+    // NinjaTrader Performance Indexes
+    // ============================================================================
+    
+    // Index for fast broker authentication by API key
+    try {
+      await db.execute(sql`
+        CREATE INDEX idx_nt_brokers_apikey_active 
+        ON ninjatrader_brokers (apiKey, isActive)
+      `);
+      console.log("[Migration] Created idx_nt_brokers_apikey_active");
+    } catch (e: any) {
+      if (!e.message?.includes('Duplicate')) {
+        console.log("[Migration] idx_nt_brokers_apikey_active already exists or failed");
+      }
+    }
+
+    // Composite index for signal polling: (brokerId, status, expiresAt)
+    try {
+      await db.execute(sql`
+        CREATE INDEX idx_nt_signals_poll 
+        ON ninjatrader_signals (brokerId, status, expiresAt)
+      `);
+      console.log("[Migration] Created idx_nt_signals_poll");
+    } catch (e: any) {
+      if (!e.message?.includes('Duplicate')) {
+        console.log("[Migration] idx_nt_signals_poll already exists or failed");
+      }
+    }
+
+    // Index for ordered signal retrieval: (brokerId, status, createdAt)
+    try {
+      await db.execute(sql`
+        CREATE INDEX idx_nt_signals_ordered 
+        ON ninjatrader_signals (brokerId, status, createdAt)
+      `);
+      console.log("[Migration] Created idx_nt_signals_ordered");
+    } catch (e: any) {
+      if (!e.message?.includes('Duplicate')) {
+        console.log("[Migration] idx_nt_signals_ordered already exists or failed");
+      }
+    }
+
+    // Index for expiration cleanup
+    try {
+      await db.execute(sql`
+        CREATE INDEX idx_nt_signals_expires 
+        ON ninjatrader_signals (status, expiresAt)
+      `);
+      console.log("[Migration] Created idx_nt_signals_expires");
+    } catch (e: any) {
+      if (!e.message?.includes('Duplicate')) {
+        console.log("[Migration] idx_nt_signals_expires already exists or failed");
+      }
+    }
+
+    // Index for webhook token lookup
+    try {
+      await db.execute(sql`
+        CREATE INDEX idx_nt_webhooks_token 
+        ON ninjatrader_webhooks (webhookToken, isActive)
+      `);
+      console.log("[Migration] Created idx_nt_webhooks_token");
+    } catch (e: any) {
+      if (!e.message?.includes('Duplicate')) {
+        console.log("[Migration] idx_nt_webhooks_token already exists or failed");
+      }
+    }
+
     console.log("[Migration] All database migrations completed successfully");
   } catch (error) {
     console.error("[Migration] Failed to run migrations:", error);

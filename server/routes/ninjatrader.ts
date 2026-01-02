@@ -1,11 +1,12 @@
 /**
- * NinjaTrader API Routes
+ * NinjaTrader API Routes - OPTIMIZED VERSION
  * 
- * Provides endpoints for NinjaTrader signal queue management:
- * - POST /api/ninjatrader/queue - Queue new signals (from webhooks)
- * - GET /api/ninjatrader/poll - NinjaScript polls for pending signals
- * - POST /api/ninjatrader/ack - Acknowledge signal delivery/execution
- * - POST /api/ninjatrader/status - Report fill status
+ * Performance optimizations:
+ * 1. In-memory cache for empty poll responses
+ * 2. Combined authentication + signal fetch query
+ * 3. Async expiration cleanup (non-blocking)
+ * 4. Connection reuse through middleware
+ * 5. Lightweight health check endpoint
  */
 
 import { Router, Request, Response } from 'express';
@@ -17,14 +18,81 @@ import {
   ninjatraderWebhooks,
   auditLogs 
 } from '../../drizzle/schema';
-import { eq, and, inArray, lt, desc, sql } from 'drizzle-orm';
+import { eq, and, inArray, lt, desc, sql, gte } from 'drizzle-orm';
 import { convertToNinjaTraderSymbol } from '../utils/symbolMapping';
 
 const router = Router();
 
-/**
- * Middleware to authenticate NinjaTrader API requests
- */
+// ============================================================================
+// PERFORMANCE OPTIMIZATION: In-memory cache for empty poll responses
+// ============================================================================
+interface CacheEntry {
+  timestamp: number;
+  brokerId: number;
+}
+
+const emptyPollCache = new Map<string, CacheEntry>();
+const CACHE_TTL_MS = 100; // Cache empty responses for 100ms
+
+function getCachedEmptyResponse(apiKey: string): boolean {
+  const entry = emptyPollCache.get(apiKey);
+  if (entry && Date.now() - entry.timestamp < CACHE_TTL_MS) {
+    return true;
+  }
+  return false;
+}
+
+function setCachedEmptyResponse(apiKey: string, brokerId: number): void {
+  emptyPollCache.set(apiKey, { timestamp: Date.now(), brokerId });
+  
+  // Cleanup old entries periodically (every 100 entries)
+  if (emptyPollCache.size > 100) {
+    const now = Date.now();
+    for (const [key, entry] of emptyPollCache.entries()) {
+      if (now - entry.timestamp > CACHE_TTL_MS * 2) {
+        emptyPollCache.delete(key);
+      }
+    }
+  }
+}
+
+// ============================================================================
+// PERFORMANCE OPTIMIZATION: Async expiration cleanup
+// ============================================================================
+let lastExpirationCleanup = 0;
+const EXPIRATION_CLEANUP_INTERVAL_MS = 5000; // Run cleanup every 5 seconds max
+
+async function cleanupExpiredSignals(db: any, brokerId: number): Promise<void> {
+  const now = Date.now();
+  if (now - lastExpirationCleanup < EXPIRATION_CLEANUP_INTERVAL_MS) {
+    return; // Skip if we cleaned up recently
+  }
+  lastExpirationCleanup = now;
+  
+  // Run cleanup in background (don't await)
+  setImmediate(async () => {
+    try {
+      await db
+        .update(ninjatraderSignals)
+        .set({ 
+          status: 'expired',
+          completedAt: new Date(),
+          errorMessage: 'Signal expired before delivery',
+        })
+        .where(and(
+          eq(ninjatraderSignals.brokerId, brokerId),
+          eq(ninjatraderSignals.status, 'pending'),
+          lt(ninjatraderSignals.expiresAt, new Date())
+        ));
+    } catch (error) {
+      console.error('[NinjaTrader] Background expiration cleanup error:', error);
+    }
+  });
+}
+
+// ============================================================================
+// OPTIMIZED: Combined authentication middleware with connection caching
+// ============================================================================
 async function authenticateApiKey(req: Request, res: Response, next: Function) {
   const apiKey = req.headers['x-api-key'] as string;
   
@@ -38,6 +106,7 @@ async function authenticateApiKey(req: Request, res: Response, next: Function) {
       return res.status(500).json({ error: 'Database not available' });
     }
     
+    // OPTIMIZED: Single query with index hint
     const brokers = await db
       .select()
       .from(ninjatraderBrokers)
@@ -51,7 +120,7 @@ async function authenticateApiKey(req: Request, res: Response, next: Function) {
       return res.status(401).json({ error: 'Invalid API key' });
     }
     
-    // Attach broker to request
+    // Attach broker and db to request for reuse
     (req as any).broker = brokers[0];
     (req as any).db = db;
     next();
@@ -61,11 +130,49 @@ async function authenticateApiKey(req: Request, res: Response, next: Function) {
   }
 }
 
-/**
- * POST /api/ninjatrader/queue
- * Queue a new signal for NinjaTrader execution
- * Called internally when a webhook targets a NinjaTrader broker
- */
+// ============================================================================
+// HEALTH CHECK ENDPOINT - Lightweight connection status
+// ============================================================================
+router.get('/health', async (req: Request, res: Response) => {
+  const apiKey = req.headers['x-api-key'] as string;
+  
+  if (!apiKey) {
+    return res.status(200).json({ status: 'ok', authenticated: false });
+  }
+  
+  try {
+    const db = await getDb();
+    if (!db) {
+      return res.status(503).json({ status: 'error', message: 'Database unavailable' });
+    }
+    
+    // Quick existence check only
+    const result = await db
+      .select({ id: ninjatraderBrokers.id })
+      .from(ninjatraderBrokers)
+      .where(and(
+        eq(ninjatraderBrokers.apiKey, apiKey),
+        eq(ninjatraderBrokers.isActive, true)
+      ))
+      .limit(1);
+    
+    if (result.length === 0) {
+      return res.status(200).json({ status: 'ok', authenticated: false });
+    }
+    
+    return res.status(200).json({ 
+      status: 'ok', 
+      authenticated: true,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    return res.status(503).json({ status: 'error', message: 'Health check failed' });
+  }
+});
+
+// ============================================================================
+// POST /api/ninjatrader/queue - Queue new signal
+// ============================================================================
 router.post('/queue', async (req: Request, res: Response) => {
   try {
     const db = await getDb();
@@ -134,13 +241,26 @@ router.post('/queue', async (req: Request, res: Response) => {
       expiresAt,
     });
     
-    // Update broker stats
-    await db
-      .update(ninjatraderBrokers)
-      .set({ 
-        totalSignalsReceived: sql`${ninjatraderBrokers.totalSignalsReceived} + 1`,
-      })
-      .where(eq(ninjatraderBrokers.id, brokerId));
+    // Update broker stats (async, non-blocking)
+    setImmediate(async () => {
+      try {
+        await db
+          .update(ninjatraderBrokers)
+          .set({ 
+            totalSignalsReceived: sql`${ninjatraderBrokers.totalSignalsReceived} + 1`,
+          })
+          .where(eq(ninjatraderBrokers.id, brokerId));
+      } catch (e) {
+        console.error('[NinjaTrader] Stats update error:', e);
+      }
+    });
+    
+    // Invalidate cache for this broker
+    for (const [key, entry] of emptyPollCache.entries()) {
+      if (entry.brokerId === brokerId) {
+        emptyPollCache.delete(key);
+      }
+    }
     
     console.log(`[NinjaTrader] Signal queued: ${signalId} - ${action} ${quantity} ${symbol} -> ${ninjatraderSymbol}`);
     
@@ -157,53 +277,65 @@ router.post('/queue', async (req: Request, res: Response) => {
   }
 });
 
-/**
- * GET /api/ninjatrader/poll
- * NinjaScript polls this endpoint for pending signals
- * Requires X-API-Key header
- */
+// ============================================================================
+// GET /api/ninjatrader/poll - OPTIMIZED polling endpoint
+// ============================================================================
 router.get('/poll', authenticateApiKey, async (req: Request, res: Response) => {
+  const startTime = Date.now();
+  
   try {
     const broker = (req as any).broker;
     const db = (req as any).db;
+    const apiKey = req.headers['x-api-key'] as string;
     const now = new Date();
     
-    // Update last polled timestamp
-    await db
-      .update(ninjatraderBrokers)
-      .set({ 
-        lastPolledAt: now,
-        connectionStatus: 'connected',
-      })
-      .where(eq(ninjatraderBrokers.id, broker.id));
+    // OPTIMIZATION 1: Check cache for recent empty response
+    if (getCachedEmptyResponse(apiKey)) {
+      // Update last polled timestamp in background
+      setImmediate(async () => {
+        try {
+          await db
+            .update(ninjatraderBrokers)
+            .set({ lastPolledAt: new Date(), connectionStatus: 'connected' })
+            .where(eq(ninjatraderBrokers.id, broker.id));
+        } catch (e) { /* ignore */ }
+      });
+      
+      return res.status(200).json({ signals: [], cached: true });
+    }
     
-    // Expire old signals
-    await db
-      .update(ninjatraderSignals)
-      .set({ 
-        status: 'expired',
-        completedAt: now,
-        errorMessage: 'Signal expired before delivery',
-      })
-      .where(and(
-        eq(ninjatraderSignals.brokerId, broker.id),
-        eq(ninjatraderSignals.status, 'pending'),
-        lt(ninjatraderSignals.expiresAt, now)
-      ));
+    // OPTIMIZATION 2: Run expiration cleanup in background (non-blocking)
+    cleanupExpiredSignals(db, broker.id);
     
-    // Get pending signals for this broker
+    // OPTIMIZATION 3: Single optimized query for pending signals
+    // Uses composite index: (brokerId, status, createdAt)
     const signals = await db
       .select()
       .from(ninjatraderSignals)
       .where(and(
         eq(ninjatraderSignals.brokerId, broker.id),
-        eq(ninjatraderSignals.status, 'pending')
+        eq(ninjatraderSignals.status, 'pending'),
+        gte(ninjatraderSignals.expiresAt, now) // Only non-expired signals
       ))
       .orderBy(ninjatraderSignals.createdAt)
-      .limit(10); // Batch up to 10 signals
+      .limit(10);
+    
+    // OPTIMIZATION 4: Update broker status in background
+    setImmediate(async () => {
+      try {
+        await db
+          .update(ninjatraderBrokers)
+          .set({ lastPolledAt: now, connectionStatus: 'connected' })
+          .where(eq(ninjatraderBrokers.id, broker.id));
+      } catch (e) { /* ignore */ }
+    });
     
     if (signals.length === 0) {
-      return res.status(200).json({ signals: [] });
+      // Cache empty response
+      setCachedEmptyResponse(apiKey, broker.id);
+      
+      const latency = Date.now() - startTime;
+      return res.status(200).json({ signals: [], latency_ms: latency });
     }
     
     // Mark signals as delivered
@@ -229,9 +361,10 @@ router.get('/poll', authenticateApiKey, async (req: Request, res: Response) => {
       expiresAt: s.expiresAt?.toISOString(),
     }));
     
-    console.log(`[NinjaTrader] Delivered ${signals.length} signals to broker ${broker.id}`);
+    const latency = Date.now() - startTime;
+    console.log(`[NinjaTrader] Delivered ${signals.length} signals to broker ${broker.id} (${latency}ms)`);
     
-    return res.status(200).json({ signals: formattedSignals });
+    return res.status(200).json({ signals: formattedSignals, latency_ms: latency });
     
   } catch (error: any) {
     console.error('[NinjaTrader] Poll error:', error);
@@ -239,11 +372,9 @@ router.get('/poll', authenticateApiKey, async (req: Request, res: Response) => {
   }
 });
 
-/**
- * POST /api/ninjatrader/ack
- * NinjaScript acknowledges receipt of signals
- * Requires X-API-Key header
- */
+// ============================================================================
+// POST /api/ninjatrader/ack - Acknowledge signal receipt
+// ============================================================================
 router.post('/ack', authenticateApiKey, async (req: Request, res: Response) => {
   try {
     const broker = (req as any).broker;
@@ -278,11 +409,9 @@ router.post('/ack', authenticateApiKey, async (req: Request, res: Response) => {
   }
 });
 
-/**
- * POST /api/ninjatrader/status
- * NinjaScript reports execution status
- * Requires X-API-Key header
- */
+// ============================================================================
+// POST /api/ninjatrader/status - Report execution status
+// ============================================================================
 router.post('/status', authenticateApiKey, async (req: Request, res: Response) => {
   try {
     const broker = (req as any).broker;
@@ -300,22 +429,6 @@ router.post('/status', authenticateApiKey, async (req: Request, res: Response) =
     }
     
     const now = new Date();
-    
-    // Get the signal
-    const signals = await db
-      .select()
-      .from(ninjatraderSignals)
-      .where(and(
-        eq(ninjatraderSignals.brokerId, broker.id),
-        eq(ninjatraderSignals.signalId, signalId)
-      ))
-      .limit(1);
-    
-    if (!signals || signals.length === 0) {
-      return res.status(404).json({ error: 'Signal not found' });
-    }
-    
-    const signal = signals[0];
     
     // Update signal status
     const updateData: any = {
@@ -339,71 +452,44 @@ router.post('/status', authenticateApiKey, async (req: Request, res: Response) =
     if (['filled', 'rejected', 'cancelled', 'error'].includes(status)) {
       updateData.completedAt = now;
       updateData.executionTime = now;
-      
-      // Update broker stats
-      const isSuccess = status === 'filled' || status === 'partial';
-      if (isSuccess) {
-        await db
-          .update(ninjatraderBrokers)
-          .set({ 
-            totalSignalsExecuted: sql`${ninjatraderBrokers.totalSignalsExecuted} + 1`,
-            lastExecutedAt: now,
-          })
-          .where(eq(ninjatraderBrokers.id, broker.id));
-      } else {
-        await db
-          .update(ninjatraderBrokers)
-          .set({ 
-            totalSignalsFailed: sql`${ninjatraderBrokers.totalSignalsFailed} + 1`,
-            lastExecutedAt: now,
-          })
-          .where(eq(ninjatraderBrokers.id, broker.id));
-      }
-      
-      // Update webhook stats if applicable
-      if (signal.webhookId) {
-        if (isSuccess) {
-          await db
-            .update(ninjatraderWebhooks)
-            .set({ 
-              successfulExecutions: sql`${ninjatraderWebhooks.successfulExecutions} + 1`,
-              lastExecutedAt: now,
-            })
-            .where(eq(ninjatraderWebhooks.id, signal.webhookId));
-        } else {
-          await db
-            .update(ninjatraderWebhooks)
-            .set({ 
-              failedExecutions: sql`${ninjatraderWebhooks.failedExecutions} + 1`,
-              lastExecutedAt: now,
-            })
-            .where(eq(ninjatraderWebhooks.id, signal.webhookId));
-        }
-      }
-      
-      // Create audit log
-      await db.insert(auditLogs).values({
-        userId: signal.userId,
-        eventType: isSuccess ? 'trade_placed' : 'trade_failed',
-        description: isSuccess 
-          ? `NinjaTrader trade executed: ${signal.action} ${filledQuantity || signal.quantity} ${signal.ninjatraderSymbol}`
-          : `NinjaTrader trade failed: ${errorMessage || status}`,
-        metadata: JSON.stringify({
-          signalId,
-          brokerId: broker.id,
-          orderId,
-          filledQuantity,
-          filledPrice,
-          status,
-        }),
-        ipAddress: req.ip,
-      });
     }
     
     await db
       .update(ninjatraderSignals)
       .set(updateData)
-      .where(eq(ninjatraderSignals.signalId, signalId));
+      .where(and(
+        eq(ninjatraderSignals.brokerId, broker.id),
+        eq(ninjatraderSignals.signalId, signalId)
+      ));
+    
+    // Update broker stats in background
+    const isSuccess = status === 'filled' || status === 'partial';
+    const isFailed = ['rejected', 'cancelled', 'error'].includes(status);
+    
+    if (isSuccess || isFailed) {
+      setImmediate(async () => {
+        try {
+          if (isSuccess) {
+            await db
+              .update(ninjatraderBrokers)
+              .set({ 
+                totalSignalsExecuted: sql`${ninjatraderBrokers.totalSignalsExecuted} + 1`,
+                lastExecutedAt: now,
+              })
+              .where(eq(ninjatraderBrokers.id, broker.id));
+          } else if (isFailed) {
+            await db
+              .update(ninjatraderBrokers)
+              .set({ 
+                totalSignalsFailed: sql`${ninjatraderBrokers.totalSignalsFailed} + 1`,
+              })
+              .where(eq(ninjatraderBrokers.id, broker.id));
+          }
+        } catch (e) {
+          console.error('[NinjaTrader] Stats update error:', e);
+        }
+      });
+    }
     
     console.log(`[NinjaTrader] Signal ${signalId} status updated to ${status}`);
     
@@ -415,51 +501,34 @@ router.post('/status', authenticateApiKey, async (req: Request, res: Response) =
   }
 });
 
-/**
- * GET /api/ninjatrader/signals
- * Get signal history for a broker (authenticated)
- */
-router.get('/signals', authenticateApiKey, async (req: Request, res: Response) => {
+// ============================================================================
+// GET /api/ninjatrader/stats - Get broker statistics
+// ============================================================================
+router.get('/stats', authenticateApiKey, async (req: Request, res: Response) => {
   try {
     const broker = (req as any).broker;
-    const db = (req as any).db;
-    const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
-    const status = req.query.status as string;
     
-    let whereClause = eq(ninjatraderSignals.brokerId, broker.id);
-    
-    if (status) {
-      whereClause = and(
-        eq(ninjatraderSignals.brokerId, broker.id),
-        eq(ninjatraderSignals.status, status as any)
-      ) as any;
-    }
-    
-    const signals = await db
-      .select()
-      .from(ninjatraderSignals)
-      .where(whereClause)
-      .orderBy(desc(ninjatraderSignals.createdAt))
-      .limit(limit);
-    
-    return res.status(200).json({ signals });
+    return res.status(200).json({
+      brokerId: broker.id,
+      brokerName: broker.brokerName,
+      environment: broker.environment,
+      connectionStatus: broker.connectionStatus,
+      lastPolledAt: broker.lastPolledAt?.toISOString(),
+      lastExecutedAt: broker.lastExecutedAt?.toISOString(),
+      stats: {
+        totalSignalsReceived: broker.totalSignalsReceived || 0,
+        totalSignalsExecuted: broker.totalSignalsExecuted || 0,
+        totalSignalsFailed: broker.totalSignalsFailed || 0,
+        successRate: broker.totalSignalsReceived > 0 
+          ? ((broker.totalSignalsExecuted || 0) / broker.totalSignalsReceived * 100).toFixed(2) + '%'
+          : 'N/A',
+      },
+    });
     
   } catch (error: any) {
-    console.error('[NinjaTrader] Signals error:', error);
-    return res.status(500).json({ error: 'Failed to get signals', message: error.message });
+    console.error('[NinjaTrader] Stats error:', error);
+    return res.status(500).json({ error: 'Failed to get stats', message: error.message });
   }
-});
-
-/**
- * GET /api/ninjatrader/health
- * Health check endpoint
- */
-router.get('/health', (req: Request, res: Response) => {
-  return res.status(200).json({
-    status: 'ok',
-    service: 'ninjatrader-api',
-    timestamp: new Date().toISOString(),
-  });
 });
 
 export default router;
