@@ -17,13 +17,17 @@ import {
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
 import LanguageSelector from "@/components/LanguageSelector";
-import { useEffect } from "react";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function PineTestPartner() {
-  // Set page title for SEO
-  useEffect(() => {
-    document.title = "PineTest | TradeHook - Pine Script Strategy Backtester";
-  }, []);
+  // SEO meta tags
+  useSEO({
+    title: "PineTest | TradeHook - Pine Script & NinjaScript Strategy Backtester",
+    description: "Backtest Pine Script and NinjaScript trading strategies with historical data. Analyze performance metrics, optimize parameters, and deploy to TradeHook.",
+    keywords: "strategy backtester, Pine Script, NinjaScript, backtesting, trading strategies, performance analytics, parameter optimization, Monte Carlo simulation, TradeHook",
+    canonicalPath: "/pinetest",
+    ogType: "website"
+  });
 
   const pineTestFeatures = [
     {

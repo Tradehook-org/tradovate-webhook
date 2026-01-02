@@ -17,13 +17,17 @@ import {
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
 import LanguageSelector from "@/components/LanguageSelector";
-import { useEffect } from "react";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function KinetickPartner() {
-  // Set page title for SEO
-  useEffect(() => {
-    document.title = "Kinetick Market Data | TradeHook - Real-Time Trading Data";
-  }, []);
+  // SEO meta tags
+  useSEO({
+    title: "Kinetick Market Data | TradeHook - Real-Time Futures & Stock Data",
+    description: "Get real-time market data for futures, stocks, and forex with Kinetick. Free EOD data for backtesting, seamless NinjaTrader integration for live trading.",
+    keywords: "Kinetick, market data, real-time quotes, futures data, stock data, forex data, NinjaTrader, trading data, tick data, CME, NYSE, NASDAQ",
+    canonicalPath: "/kinetick",
+    ogType: "website"
+  });
 
   const kinetickFeatures = [
     {

@@ -16,13 +16,17 @@ import {
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
 import LanguageSelector from "@/components/LanguageSelector";
-import { useEffect } from "react";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function TradingViewPartner() {
-  // Set page title for SEO
-  useEffect(() => {
-    document.title = "TradingView Partner | TradeHook - Pine Script Trading Automation";
-  }, []);
+  // SEO meta tags
+  useSEO({
+    title: "TradingView Partner | TradeHook - Pine Script Trading Automation",
+    description: "Connect TradingView Pine Script strategies to TradeHook for automated futures trading. Webhook alerts trigger instant execution on your Tradovate account.",
+    keywords: "TradingView, Pine Script, trading automation, webhook alerts, futures trading, TradeHook, Tradovate, algorithmic trading, charting platform, trading strategies",
+    canonicalPath: "/tradingview",
+    ogType: "website"
+  });
 
   const tradingViewFeatures = [
     {
