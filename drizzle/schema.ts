@@ -306,3 +306,83 @@ export const securitySettings = mysqlTable("security_settings", {
 
 export type SecuritySettings = typeof securitySettings.$inferSelect;
 export type InsertSecuritySettings = typeof securitySettings.$inferInsert;
+
+
+/**
+ * Stripe subscriptions for webhook access
+ */
+export const subscriptions = mysqlTable("subscriptions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  
+  // Stripe identifiers
+  stripeCustomerId: varchar("stripeCustomerId", { length: 255 }).unique(),
+  stripeSubscriptionId: varchar("stripeSubscriptionId", { length: 255 }).unique(),
+  stripePriceId: varchar("stripePriceId", { length: 255 }),
+  
+  // Subscription status
+  status: mysqlEnum("status", [
+    "active", 
+    "canceled", 
+    "incomplete", 
+    "incomplete_expired", 
+    "past_due", 
+    "trialing", 
+    "unpaid",
+    "paused"
+  ]).default("incomplete").notNull(),
+  
+  // Billing period
+  currentPeriodStart: timestamp("currentPeriodStart"),
+  currentPeriodEnd: timestamp("currentPeriodEnd"),
+  cancelAtPeriodEnd: boolean("cancelAtPeriodEnd").default(false).notNull(),
+  canceledAt: timestamp("canceledAt"),
+  
+  // Plan details
+  planName: varchar("planName", { length: 128 }).default("Pro"),
+  planAmount: int("planAmount").default(10000), // Amount in cents ($100.00)
+  planCurrency: varchar("planCurrency", { length: 3 }).default("usd"),
+  planInterval: mysqlEnum("planInterval", ["month", "year"]).default("month"),
+  
+  // Trial info (if applicable)
+  trialStart: timestamp("trialStart"),
+  trialEnd: timestamp("trialEnd"),
+  
+  // Metadata
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = typeof subscriptions.$inferInsert;
+
+/**
+ * Payment history
+ */
+export const payments = mysqlTable("payments", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  subscriptionId: int("subscriptionId"),
+  
+  // Stripe identifiers
+  stripePaymentIntentId: varchar("stripePaymentIntentId", { length: 255 }).unique(),
+  stripeInvoiceId: varchar("stripeInvoiceId", { length: 255 }),
+  
+  // Payment details
+  amount: int("amount").notNull(), // Amount in cents
+  currency: varchar("currency", { length: 3 }).default("usd"),
+  status: mysqlEnum("status", ["succeeded", "pending", "failed", "refunded"]).notNull(),
+  
+  // Invoice details
+  invoiceUrl: text("invoiceUrl"),
+  invoicePdf: text("invoicePdf"),
+  
+  // Metadata
+  description: text("description"),
+  failureMessage: text("failureMessage"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = typeof payments.$inferInsert;

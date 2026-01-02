@@ -7,6 +7,7 @@ import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerTradovateAuthRoutes } from "./tradovateAuth";
 import { handleWebhook, webhookHealthCheck } from "../webhook/handler";
+import { handleStripeWebhook } from "../stripeWebhookHandler";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -72,6 +73,9 @@ async function startServer() {
   // Apply rate limiting to API routes
   app.use('/api/', apiLimiter);
 
+  // Stripe webhook (needs raw body for signature verification)
+  app.post("/api/stripe/webhook", express.raw({ type: 'application/json' }), handleStripeWebhook);
+  
   // Webhook endpoints with stricter rate limiting
   app.post("/api/webhook/:token", webhookLimiter, handleWebhook);
   app.get("/api/webhook/health", webhookHealthCheck);

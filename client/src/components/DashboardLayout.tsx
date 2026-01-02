@@ -32,7 +32,8 @@ import {
   AlertTriangle,
   BarChart3,
   Calculator,
-  Calendar
+  Calendar,
+  CreditCard
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -50,6 +51,7 @@ const menuItems = [
   { icon: Calendar, label: "Economic Calendar", path: "/calendar" },
   { icon: Shield, label: "Security", path: "/security" },
   { icon: History, label: "Trade History", path: "/history" },
+  { icon: CreditCard, label: "Subscription", path: "/subscription" },
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";

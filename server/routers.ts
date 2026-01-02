@@ -21,6 +21,7 @@ import {
 } from "./crypto/pqc";
 import { TradovateClient, Environment } from "./tradovate/client";
 import { parseTradingViewAlert, executeTrade, validateIpAddress } from "./webhook/parser";
+import { subscriptionRouter } from "./subscriptionRouter";
 
 // ==================== Tradovate Account Router ====================
 const tradovateRouter = router({
@@ -756,6 +757,7 @@ export const appRouter = router({
   trade: tradeRouter,
   risk: riskRouter,
   analytics: analyticsRouter,
+  subscription: subscriptionRouter,
 });
 
 export type AppRouter = typeof appRouter;

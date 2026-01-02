@@ -924,3 +924,100 @@ export async function getPerformanceStats(userId: number, tradovateAccountId?: n
     worstDay
   };
 }
+
+
+// ==================== Subscription Operations ====================
+
+import { subscriptions, InsertSubscription, Subscription, payments, InsertPayment, Payment } from "../drizzle/schema";
+
+export async function getSubscriptionByUser(userId: number): Promise<Subscription | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db.select()
+    .from(subscriptions)
+    .where(eq(subscriptions.userId, userId))
+    .limit(1);
+  return result[0];
+}
+
+export async function getSubscriptionByStripeCustomerId(customerId: string): Promise<Subscription | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db.select()
+    .from(subscriptions)
+    .where(eq(subscriptions.stripeCustomerId, customerId))
+    .limit(1);
+  return result[0];
+}
+
+export async function getSubscriptionByStripeSubscriptionId(subscriptionId: string): Promise<Subscription | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db.select()
+    .from(subscriptions)
+    .where(eq(subscriptions.stripeSubscriptionId, subscriptionId))
+    .limit(1);
+  return result[0];
+}
+
+export async function createSubscription(subscription: InsertSubscription): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(subscriptions).values(subscription);
+  return result[0].insertId;
+}
+
+export async function updateSubscription(id: number, updates: Partial<InsertSubscription>) {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.update(subscriptions)
+    .set(updates)
+    .where(eq(subscriptions.id, id));
+}
+
+export async function upsertSubscription(userId: number, data: Partial<InsertSubscription>) {
+  const db = await getDb();
+  if (!db) return;
+
+  const existing = await getSubscriptionByUser(userId);
+  
+  if (existing) {
+    await updateSubscription(existing.id, data);
+    return existing.id;
+  } else {
+    return await createSubscription({ userId, ...data } as InsertSubscription);
+  }
+}
+
+// ==================== Payment Operations ====================
+
+export async function getPaymentsByUser(userId: number, limit: number = 20): Promise<Payment[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  return await db.select()
+    .from(payments)
+    .where(eq(payments.userId, userId))
+    .orderBy(desc(payments.createdAt))
+    .limit(limit);
+}
+
+export async function createPayment(payment: InsertPayment): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(payments).values(payment);
+  return result[0].insertId;
+}
+
+// ==================== Subscription Check for Paywall ====================
+
+export async function hasActiveSubscription(userId: number): Promise<boolean> {
+  const subscription = await getSubscriptionByUser(userId);
+  return subscription?.status === 'active' || subscription?.status === 'trialing';
+}
