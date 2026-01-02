@@ -8,6 +8,8 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerTradovateAuthRoutes } from "./tradovateAuth";
 import { handleWebhook, webhookHealthCheck } from "../webhook/handler";
 import { handleStripeWebhook } from "../stripeWebhookHandler";
+import ninjatraderApiRoutes from "../routes/ninjatrader";
+import ninjatraderWebhookRoutes from "../routes/ninjatraderWebhook";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -79,6 +81,10 @@ async function startServer() {
   // Webhook endpoints with stricter rate limiting
   app.post("/api/webhook/:token", webhookLimiter, handleWebhook);
   app.get("/api/webhook/health", webhookHealthCheck);
+  
+  // NinjaTrader API routes
+  app.use("/api/ninjatrader", ninjatraderApiRoutes);
+  app.use("/api/ninjatrader", ninjatraderWebhookRoutes);
   
   // tRPC API
   app.use(

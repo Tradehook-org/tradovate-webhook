@@ -392,3 +392,157 @@ export const payments = mysqlTable("payments", {
 
 export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = typeof payments.$inferInsert;
+
+
+/**
+ * NinjaTrader broker connections
+ * Stores API keys for NinjaTrader polling authentication
+ */
+export const ninjatraderBrokers = mysqlTable("ninjatrader_brokers", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  
+  // Broker identification
+  brokerName: varchar("brokerName", { length: 128 }).notNull(), // e.g., "NinjaTrader - Interactive Brokers"
+  accountName: varchar("accountName", { length: 128 }), // User's account identifier
+  
+  // API Key for polling authentication
+  apiKey: varchar("apiKey", { length: 64 }).notNull().unique(),
+  apiKeyHash: varchar("apiKeyHash", { length: 128 }), // For secure comparison
+  
+  // Environment
+  environment: mysqlEnum("environment", ["demo", "live"]).default("demo").notNull(),
+  
+  // Polling configuration
+  pollingIntervalMs: int("pollingIntervalMs").default(500), // Default 500ms
+  maxSignalAgeSeconds: int("maxSignalAgeSeconds").default(30), // Expire signals after 30s
+  
+  // Status
+  isActive: boolean("isActive").default(true).notNull(),
+  lastPolledAt: timestamp("lastPolledAt"),
+  lastExecutedAt: timestamp("lastExecutedAt"),
+  connectionStatus: mysqlEnum("connectionStatus", ["connected", "disconnected", "error"]).default("disconnected"),
+  
+  // Statistics
+  totalSignalsReceived: int("totalSignalsReceived").default(0),
+  totalSignalsExecuted: int("totalSignalsExecuted").default(0),
+  totalSignalsFailed: int("totalSignalsFailed").default(0),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type NinjatraderBroker = typeof ninjatraderBrokers.$inferSelect;
+export type InsertNinjatraderBroker = typeof ninjatraderBrokers.$inferInsert;
+
+/**
+ * NinjaTrader signal queue
+ * Stores pending signals for NinjaTrader to poll and execute
+ */
+export const ninjatraderSignals = mysqlTable("ninjatrader_signals", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  brokerId: int("brokerId").notNull(), // Links to ninjatraderBrokers.id
+  webhookId: int("webhookId"), // Links to webhooks.id (if from webhook)
+  
+  // Signal identification
+  signalId: varchar("signalId", { length: 64 }).notNull().unique(), // UUID for tracking
+  
+  // Signal data
+  action: mysqlEnum("action", ["buy", "sell", "close", "cancel"]).notNull(),
+  symbol: varchar("symbol", { length: 32 }).notNull(), // TradingView format (ES1!)
+  ninjatraderSymbol: varchar("ninjatraderSymbol", { length: 32 }), // NinjaTrader format (ES 03-26)
+  quantity: int("quantity").notNull().default(1),
+  orderType: mysqlEnum("orderType", ["market", "limit", "stop", "stop_limit"]).default("market"),
+  limitPrice: text("limitPrice"),
+  stopPrice: text("stopPrice"),
+  
+  // Original alert data
+  rawPayload: text("rawPayload"), // Original JSON from TradingView
+  alertPrice: text("alertPrice"),
+  alertTime: varchar("alertTime", { length: 64 }),
+  
+  // Signal status
+  status: mysqlEnum("status", [
+    "pending",      // Waiting to be polled
+    "delivered",    // Sent to NinjaTrader (polled)
+    "acknowledged", // NinjaTrader acknowledged receipt
+    "executing",    // Order being placed
+    "filled",       // Order filled
+    "partial",      // Partially filled
+    "rejected",     // Order rejected by broker
+    "expired",      // Signal expired (not polled in time)
+    "cancelled",    // Manually cancelled
+    "error"         // Error during execution
+  ]).default("pending").notNull(),
+  
+  // Execution details (reported back from NinjaTrader)
+  ninjatraderOrderId: varchar("ninjatraderOrderId", { length: 64 }),
+  filledQuantity: int("filledQuantity"),
+  filledPrice: text("filledPrice"),
+  executionTime: timestamp("executionTime"),
+  
+  // Error handling
+  errorMessage: text("errorMessage"),
+  retryCount: int("retryCount").default(0),
+  maxRetries: int("maxRetries").default(3),
+  
+  // Timing
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  deliveredAt: timestamp("deliveredAt"),
+  acknowledgedAt: timestamp("acknowledgedAt"),
+  completedAt: timestamp("completedAt"),
+  expiresAt: timestamp("expiresAt"), // When signal should be marked as expired
+});
+
+// Indexes for efficient polling
+export const ninjatraderSignalsIndexes = {
+  statusIdx: index("nt_signals_status_idx").on(ninjatraderSignals.status),
+  brokerStatusIdx: index("nt_signals_broker_status_idx").on(ninjatraderSignals.brokerId, ninjatraderSignals.status),
+  userIdx: index("nt_signals_user_idx").on(ninjatraderSignals.userId),
+};
+
+export type NinjatraderSignal = typeof ninjatraderSignals.$inferSelect;
+export type InsertNinjatraderSignal = typeof ninjatraderSignals.$inferInsert;
+
+/**
+ * NinjaTrader webhooks - links webhooks to NinjaTrader brokers
+ */
+export const ninjatraderWebhooks = mysqlTable("ninjatrader_webhooks", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  brokerId: int("brokerId").notNull(), // Links to ninjatraderBrokers.id
+  
+  // Unique webhook identifier
+  webhookToken: varchar("webhookToken", { length: 64 }).notNull().unique(),
+  
+  // Strategy configuration
+  strategyName: varchar("strategyName", { length: 128 }).notNull(),
+  strategyDescription: text("strategyDescription"),
+  
+  // Symbol mapping (optional - can override incoming ticker)
+  symbolOverride: varchar("symbolOverride", { length: 32 }),
+  
+  // Quantity settings
+  defaultQuantity: int("defaultQuantity").default(1),
+  useAlertQuantity: boolean("useAlertQuantity").default(true).notNull(),
+  maxQuantity: int("maxQuantity"), // Safety limit
+  
+  // Order settings
+  orderType: mysqlEnum("orderType", ["market", "limit", "stop", "stop_limit"]).default("market"),
+  
+  // Status
+  isActive: boolean("isActive").default(true).notNull(),
+  
+  // Statistics
+  totalExecutions: int("totalExecutions").default(0),
+  successfulExecutions: int("successfulExecutions").default(0),
+  failedExecutions: int("failedExecutions").default(0),
+  lastExecutedAt: timestamp("lastExecutedAt"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type NinjatraderWebhook = typeof ninjatraderWebhooks.$inferSelect;
+export type InsertNinjatraderWebhook = typeof ninjatraderWebhooks.$inferInsert;

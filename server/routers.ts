@@ -22,6 +22,7 @@ import {
 import { TradovateClient, Environment } from "./tradovate/client";
 import { parseTradingViewAlert, executeTrade, validateIpAddress } from "./webhook/parser";
 import { subscriptionRouter } from "./subscriptionRouter";
+import { ninjatraderBrokerRouter, ninjatraderWebhookRouter, ninjatraderSignalRouter } from "./ninjatraderRouter";
 
 // ==================== Tradovate Account Router ====================
 const tradovateRouter = router({
@@ -758,6 +759,9 @@ export const appRouter = router({
   risk: riskRouter,
   analytics: analyticsRouter,
   subscription: subscriptionRouter,
+  ninjatraderBroker: ninjatraderBrokerRouter,
+  ninjatraderWebhook: ninjatraderWebhookRouter,
+  ninjatraderSignal: ninjatraderSignalRouter,
 });
 
 export type AppRouter = typeof appRouter;
