@@ -1,4 +1,3 @@
-import { Shield } from "lucide-react";
 import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 
@@ -13,13 +12,22 @@ export default function Footer() {
         <div className="container py-6">
           <div className="flex flex-col items-center gap-4">
             <p className="text-sm text-muted-foreground font-medium">{t('footer.officialPartner')}</p>
-            <Link href="/ninjatrader">
-              <img 
-                src="/images/partners/NinjaTrader_NTE_BO_RGB-600x100.png" 
-                alt="NinjaTrader Ecosystem Partner" 
-                className="h-10 md:h-12 object-contain cursor-pointer hover:opacity-80 transition-opacity"
-              />
-            </Link>
+            <div className="flex items-center gap-8">
+              <Link href="/ninjatrader">
+                <img 
+                  src="/images/partners/NinjaTrader_NTE_BO_RGB-600x100.png" 
+                  alt="NinjaTrader Ecosystem Partner" 
+                  className="h-10 md:h-12 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                />
+              </Link>
+              <Link href="/pinetest">
+                <img 
+                  src="/images/partners/pinetest-logo.png" 
+                  alt="PineTest - Strategy Backtester" 
+                  className="h-10 md:h-12 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                />
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -28,7 +36,7 @@ export default function Footer() {
       <div className="container py-8">
         <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
           <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-muted-foreground" />
+            <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="h-5 w-5" />
             <span className="text-sm text-muted-foreground">
               TradeHook
             </span>
@@ -36,6 +44,9 @@ export default function Footer() {
           <div className="flex items-center gap-4">
             <Link href="/ninjatrader" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
               {t('footer.ninjaTraderPartner')}
+            </Link>
+            <Link href="/pinetest" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              PineTest
             </Link>
             <Link href="/privacy" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
               {t('footer.privacyPolicy')}

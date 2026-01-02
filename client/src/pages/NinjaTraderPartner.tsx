@@ -58,7 +58,7 @@ export default function NinjaTraderPartner() {
         <div className="container flex h-16 items-center justify-between">
           <Link href="/">
             <div className="flex items-center gap-2 cursor-pointer">
-              <Shield className="h-8 w-8 text-primary" />
+              <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="h-8 w-8" />
               <span className="text-xl font-bold">TradeHook</span>
             </div>
           </Link>

@@ -70,7 +70,7 @@ export default function PineTestPartner() {
         <div className="container flex h-16 items-center justify-between">
           <Link href="/">
             <div className="flex items-center gap-2 cursor-pointer">
-              <Shield className="h-8 w-8 text-primary" />
+              <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="h-8 w-8" />
               <span className="text-xl font-bold">TradeHook</span>
             </div>
           </Link>
@@ -94,7 +94,7 @@ export default function PineTestPartner() {
         <div className="container">
           <div className="flex flex-col md:flex-row items-center justify-center gap-6">
             <div className="flex items-center gap-3">
-              <FlaskConical className="h-12 w-12 text-teal-400" />
+              <img src="/images/partners/pinetest-logo.png" alt="PineTest" className="h-12 w-12" />
               <span className="text-2xl font-bold text-teal-400">PineTest</span>
             </div>
             <div className="text-center md:text-left">
@@ -112,7 +112,7 @@ export default function PineTestPartner() {
             {/* Left - Content */}
             <div>
               <div className="inline-flex items-center gap-2 px-4 py-2 bg-teal-500/10 border border-teal-500/30 rounded-full text-teal-400 text-sm mb-6">
-                <FlaskConical className="w-4 h-4" />
+                <img src="/images/partners/pinetest-logo.png" alt="PineTest" className="w-4 h-4" />
                 Strategy Testing Platform
               </div>
               

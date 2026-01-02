@@ -79,7 +79,7 @@ export default function Home() {
       <header className="border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2">
-            <Shield className="h-8 w-8 text-primary" />
+            <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="h-8 w-8" />
             <span className="text-xl font-bold">TradeHook</span>
           </div>
           <nav className="flex items-center gap-4">
@@ -120,7 +120,7 @@ export default function Home() {
       <section className="container py-24 md:py-32">
         <div className="mx-auto max-w-4xl text-center">
           <div className="mb-4 inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
-            <Shield className="mr-2 h-4 w-4" />
+            <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="mr-2 h-4 w-4" />
             {t('home.badge')}
           </div>
           <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">

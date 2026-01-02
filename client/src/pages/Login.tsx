@@ -62,7 +62,7 @@ export default function Login() {
         <div className="flex justify-center mb-8">
           <Link href="/">
             <div className="flex items-center gap-2 cursor-pointer">
-              <Shield className="h-10 w-10 text-primary" />
+              <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="h-10 w-10" />
               <span className="text-2xl font-bold">TradeHook</span>
             </div>
           </Link>

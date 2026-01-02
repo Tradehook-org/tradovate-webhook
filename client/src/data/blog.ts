@@ -384,6 +384,7 @@ Now that you understand Pine Script basics, here's what to do next:
 2. **Backtest**: Use TradingView's strategy tester to validate your ideas
 3. **Optimize**: Try [PineTest](https://pinetest.manus.space) for advanced backtesting and parameter optimization
 4. **Automate**: Connect your strategies to [TradeHook](https://tradehook.org) for live trading automation
+5. **Compare**: Interested in NinjaTrader? Read our [NinjaScript vs Pine Script Comparison](/blog/ninjascript-vs-pine-script-comparison) to understand the differences
 
 ---
 
@@ -556,7 +557,7 @@ Validate your strategy across different:
 4. **Paper Trade**: Test in real-time with simulated money
 5. **Go Live**: Start small with real capital
 
-Ready to backtest your strategies? Try [PineTest](https://pinetest.manus.space) for free advanced backtesting with Monte Carlo simulation and parameter optimization.
+Ready to backtest your strategies? Visit our [PineTest Partner Page](/partners/pinetest) to access free advanced backtesting with Monte Carlo simulation, walk-forward optimization, and parameter sweeps. PineTest supports both Pine Script and NinjaScript strategies.
 `
   },
   {
@@ -1472,10 +1473,11 @@ Once your strategy is ready, connect it to [TradeHook](https://tradehook.org) fo
 Now that you understand NinjaScript basics:
 
 1. **Practice**: Modify the examples and experiment
-2. **Backtest**: Validate your ideas with historical data
+2. **Backtest**: Validate your ideas with historical data using [PineTest](https://pinetest.manus.space)
 3. **Optimize**: Use NinjaTrader's optimization tools
 4. **Paper Trade**: Test in simulation before going live
 5. **Automate**: Connect to [TradeHook](https://tradehook.org) for execution
+6. **Learn More**: Visit our [NinjaTrader Partner Page](/partners/ninjatrader) for exclusive resources and ecosystem integration
 
 ---
 
@@ -2467,8 +2469,8 @@ strategy.entry("Long", strategy.long, qty=qty)
 
 ## Position Sizing Checklist
 
-- [ ] Define maximum risk per trade (1-2% recommended)
-- [ ] Calculate position size BEFORE entering
+- [ ] Define maximum risk per trade (1-2% recommended) — see our detailed guide on [The 1% Rule for Trading Risk](/blog/one-percent-rule-trading-risk)
+- [ ] Calculate position size BEFORE entering using our [Position Calculator](/calculator)
 - [ ] Adjust for current volatility
 - [ ] Account for correlated positions
 - [ ] Never increase size after losses
@@ -3166,12 +3168,17 @@ Trade more setups, not bigger sizes. Volume × small edge = consistent profits.
 - [ ] Know your account balance
 - [ ] Calculate 1% of account
 - [ ] Determine stop loss distance
-- [ ] Calculate maximum position size
+- [ ] Calculate maximum position size using our [Position Calculator](/calculator)
 - [ ] Round down, never up
 - [ ] If position size is 0, skip the trade
 - [ ] Review and adjust as account changes
 
 The 1% rule isn't exciting, but it's the foundation of professional trading. Master it, and you'll outlast 90% of traders who ignore it.
+
+**Related Articles:**
+- [Position Sizing for Futures Traders](/blog/position-sizing-futures-traders-guide)
+- [How to Set Stop Losses That Work](/blog/how-to-set-stop-losses-that-work)
+- [Maximum Drawdown Explained](/blog/maximum-drawdown-explained)
 `
   },
   {

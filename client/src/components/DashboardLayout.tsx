@@ -84,7 +84,7 @@ export default function DashboardLayout({
       <div className="flex items-center justify-center min-h-screen">
         <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full">
           <div className="flex flex-col items-center gap-6">
-            <Shield className="h-16 w-16 text-primary" />
+            <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="h-16 w-16" />
             <h1 className="text-2xl font-semibold tracking-tight text-center">
               TradeHook
             </h1>
@@ -194,7 +194,7 @@ function DashboardLayoutContent({
               </button>
               {!isCollapsed ? (
                 <div className="flex items-center gap-2 min-w-0">
-                  <Shield className="h-5 w-5 text-primary shrink-0" />
+                  <img src="/images/partners/tradehook-logo.png" alt="TradeHook" className="h-5 w-5 shrink-0" />
                   <span className="font-semibold tracking-tight truncate">
                     TradeHook
                   </span>
