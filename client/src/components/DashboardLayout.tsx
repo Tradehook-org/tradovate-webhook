@@ -30,7 +30,9 @@ import {
   History,
   Home,
   AlertTriangle,
-  BarChart3
+  BarChart3,
+  Calculator,
+  Calendar
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -44,6 +46,8 @@ const menuItems = [
   { icon: Link2, label: "Webhooks", path: "/webhooks" },
   { icon: AlertTriangle, label: "Risk Management", path: "/risk" },
   { icon: BarChart3, label: "Analytics", path: "/analytics" },
+  { icon: Calculator, label: "Position Calculator", path: "/calculator" },
+  { icon: Calendar, label: "Economic Calendar", path: "/calendar" },
   { icon: Shield, label: "Security", path: "/security" },
   { icon: History, label: "Trade History", path: "/history" },
 ];

@@ -18,6 +18,8 @@ import RiskManagement from "./pages/RiskManagement";
 import Analytics from "./pages/Analytics";
 import NinjaTraderPartner from "./pages/NinjaTraderPartner";
 import NinjaTraderGuide from "./pages/NinjaTraderGuide";
+import PositionCalculator from "./pages/PositionCalculator";
+import EconomicCalendar from "./pages/EconomicCalendar";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -42,6 +44,10 @@ function Router() {
       <Route path="/history" component={TradeHistory} />
       <Route path="/risk" component={RiskManagement} />
       <Route path="/analytics" component={Analytics} />
+      <Route path="/calculator" component={PositionCalculator} />
+      <Route path="/position-calculator" component={PositionCalculator} />
+      <Route path="/calendar" component={EconomicCalendar} />
+      <Route path="/economic-calendar" component={EconomicCalendar} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
