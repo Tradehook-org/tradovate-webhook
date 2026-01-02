@@ -76,6 +76,11 @@ export default function Home() {
             <span className="text-xl font-bold">TradeHook</span>
           </div>
           <nav className="flex items-center gap-4">
+            <Link href="/ninjatrader">
+              <Button variant="ghost" className="text-orange-400 hover:text-orange-300">
+                NinjaTrader
+              </Button>
+            </Link>
             <Link href="/pinemart">
               <Button variant="ghost" className="text-emerald-400 hover:text-emerald-300">
                 <TrendingUp className="mr-2 h-4 w-4" />

@@ -16,6 +16,7 @@ import Login from "./pages/Login";
 import PineMart from "./pages/PineMart";
 import RiskManagement from "./pages/RiskManagement";
 import Analytics from "./pages/Analytics";
+import NinjaTraderPartner from "./pages/NinjaTraderPartner";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -28,6 +29,8 @@ function Router() {
       <Route path="/terms" component={TermsOfService} />
       <Route path="/pinemart" component={PineMart} />
       <Route path="/strategies" component={PineMart} />
+      <Route path="/ninjatrader" component={NinjaTraderPartner} />
+      <Route path="/ninjatraderpartner" component={NinjaTraderPartner} />
       {/* Register removed - users login directly with Tradovate */}
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/accounts" component={Accounts} />

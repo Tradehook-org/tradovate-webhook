@@ -4,6 +4,22 @@ import { Link } from "wouter";
 export default function Footer() {
   return (
     <footer className="border-t border-border/40 bg-background">
+      {/* Partners Section */}
+      <div className="border-b border-border/40 bg-muted/20">
+        <div className="container py-6">
+          <div className="flex flex-col items-center gap-4">
+            <p className="text-sm text-muted-foreground font-medium">Official Partner</p>
+            <Link href="/ninjatrader">
+              <img 
+                src="/images/partners/NinjaTrader_NTE_BO_RGB-600x100.png" 
+                alt="NinjaTrader Ecosystem Partner" 
+                className="h-10 md:h-12 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+              />
+            </Link>
+          </div>
+        </div>
+      </div>
+
       {/* Main Footer */}
       <div className="container py-8">
         <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
@@ -14,6 +30,9 @@ export default function Footer() {
             </span>
           </div>
           <div className="flex items-center gap-4">
+            <Link href="/ninjatrader" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              NinjaTrader Partner
+            </Link>
             <Link href="/privacy" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
               Privacy Policy
             </Link>
@@ -36,11 +55,11 @@ export default function Footer() {
               © {new Date().getFullYear()} TradeHook by MTM Global Solutions LLC. All rights reserved.
             </p>
 
-            {/* Risk Disclosure */}
+            {/* Risk Disclosure - NinjaTrader Compliant */}
             <div>
               <p className="font-semibold mb-1">Risk Disclosure:</p>
               <p>
-                Futures and forex trading contains substantial risk and is not for every investor. An investor could potentially lose all or more than the initial investment. Risk capital is money that can be lost without jeopardizing ones' financial security or lifestyle. Only risk capital should be used for trading and only those with sufficient risk capital should consider trading. Past performance is not necessarily indicative of future results.
+                Futures, foreign currency and options trading contains substantial risk and is not for every investor. An investor could potentially lose all or more than the initial investment. Risk capital is money that can be lost without jeopardizing ones' financial security or lifestyle. Only risk capital should be used for trading and only those with sufficient risk capital should consider trading. Past performance is not necessarily indicative of future results.
               </p>
             </div>
 
@@ -65,6 +84,13 @@ export default function Footer() {
               <p className="font-semibold mb-1">Testimonial Disclosure:</p>
               <p>
                 Testimonials appearing on this website may not be representative of other clients or customers and is not a guarantee of future performance or success.
+              </p>
+            </div>
+
+            {/* NinjaTrader Disclosure */}
+            <div className="pt-4 border-t border-border/40">
+              <p className="text-center">
+                NinjaTrader® is a registered trademark of NinjaTrader Group, LLC. No NinjaTrader company has any affiliation with the owner, developer, or provider of the products or services described herein, or any interest, ownership or otherwise, in any such product or service, or endorses, recommends or approves any such product or service.
               </p>
             </div>
           </div>
