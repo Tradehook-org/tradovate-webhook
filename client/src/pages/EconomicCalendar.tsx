@@ -3,16 +3,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { 
   Calendar, 
   AlertTriangle,
   Clock,
   Globe,
   TrendingUp,
-  ExternalLink,
-  RefreshCw,
-  Filter
+  ExternalLink
 } from "lucide-react";
 
 // High-impact events that futures traders should watch
@@ -30,40 +28,7 @@ const KEY_EVENTS = [
 ];
 
 export default function EconomicCalendar() {
-  const widgetContainerRef = useRef<HTMLDivElement>(null);
-  const [widgetLoaded, setWidgetLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState("calendar");
-
-  // Load TradingView Economic Calendar Widget
-  useEffect(() => {
-    if (activeTab !== "calendar" || !widgetContainerRef.current) return;
-
-    // Clear any existing widget
-    widgetContainerRef.current.innerHTML = '';
-
-    const script = document.createElement('script');
-    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-events.js';
-    script.async = true;
-    script.innerHTML = JSON.stringify({
-      "colorTheme": "dark",
-      "isTransparent": true,
-      "width": "100%",
-      "height": "600",
-      "locale": "en",
-      "importanceFilter": "-1,0,1",
-      "countryFilter": "us,eu,gb,jp,cn,ca,au"
-    });
-
-    widgetContainerRef.current.appendChild(script);
-    
-    script.onload = () => setWidgetLoaded(true);
-
-    return () => {
-      if (widgetContainerRef.current) {
-        widgetContainerRef.current.innerHTML = '';
-      }
-    };
-  }, [activeTab]);
 
   const getImpactBadge = (impact: string) => {
     switch (impact) {
@@ -140,57 +105,30 @@ export default function EconomicCalendar() {
           <TabsContent value="calendar" className="mt-6">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Globe className="h-5 w-5" />
-                    TradingView Economic Calendar
-                  </span>
-                  <Button 
-                    variant="ghost" 
-                    size="sm"
-                    onClick={() => {
-                      if (widgetContainerRef.current) {
-                        widgetContainerRef.current.innerHTML = '';
-                        setWidgetLoaded(false);
-                        setTimeout(() => {
-                          const script = document.createElement('script');
-                          script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-events.js';
-                          script.async = true;
-                          script.innerHTML = JSON.stringify({
-                            "colorTheme": "dark",
-                            "isTransparent": true,
-                            "width": "100%",
-                            "height": "600",
-                            "locale": "en",
-                            "importanceFilter": "-1,0,1",
-                            "countryFilter": "us,eu,gb,jp,cn,ca,au"
-                          });
-                          widgetContainerRef.current?.appendChild(script);
-                          script.onload = () => setWidgetLoaded(true);
-                        }, 100);
-                      }
-                    }}
-                  >
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    Refresh
-                  </Button>
+                <CardTitle className="flex items-center gap-2">
+                  <Globe className="h-5 w-5" />
+                  Economic Calendar
                 </CardTitle>
                 <CardDescription>
-                  Real-time economic events from major economies. Filter by importance and country.
+                  Real-time economic events from major economies. Click on events for more details.
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div 
-                  ref={widgetContainerRef} 
-                  className="tradingview-widget-container min-h-[600px]"
-                >
-                  {!widgetLoaded && (
-                    <div className="flex items-center justify-center h-[600px] text-muted-foreground">
-                      <RefreshCw className="h-6 w-6 animate-spin mr-2" />
-                      Loading calendar...
-                    </div>
-                  )}
+                {/* Investing.com Calendar Widget - More reliable than TradingView */}
+                <div className="w-full overflow-hidden rounded-lg border border-border">
+                  <iframe 
+                    src="https://sslecal2.investing.com?columns=exc_flags,exc_currency,exc_importance,exc_actual,exc_forecast,exc_previous&features=datepicker,timezone&countries=25,32,6,37,72,22,17,39,14,10,35,43,56,36,110,11,26,12,4,5&calType=week&timeZone=8&lang=1"
+                    width="100%"
+                    height="600"
+                    frameBorder="0"
+                    allowTransparency={true}
+                    style={{ backgroundColor: 'transparent' }}
+                    title="Economic Calendar"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground mt-2 text-center">
+                  Calendar powered by <a href="https://www.investing.com/" target="_blank" rel="noopener noreferrer" className="text-cyan-500 hover:underline">Investing.com</a>
+                </p>
               </CardContent>
             </Card>
           </TabsContent>
