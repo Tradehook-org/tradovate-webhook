@@ -25,7 +25,7 @@ import {
   AlertTriangle,
   Info
 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 interface NinjaTraderBroker {
   id: number;
@@ -46,7 +46,7 @@ interface NinjaTraderBroker {
 
 export default function NinjaTraderAccounts() {
   const { t } = useTranslation();
-  const { toast } = useToast();
+
   const queryClient = useQueryClient();
   
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -91,17 +91,10 @@ export default function NinjaTraderAccounts() {
         pollingIntervalMs: 500,
         maxSignalAgeSeconds: 30,
       });
-      toast({
-        title: "Success",
-        description: "NinjaTrader broker added successfully",
-      });
+      toast.success("NinjaTrader broker added successfully");
     },
     onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error(error.message);
     },
   });
 
@@ -118,10 +111,7 @@ export default function NinjaTraderAccounts() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["ninjatrader-brokers"] });
-      toast({
-        title: "Success",
-        description: "NinjaTrader broker deleted",
-      });
+      toast.success("NinjaTrader broker deleted");
     },
   });
 
@@ -145,10 +135,7 @@ export default function NinjaTraderAccounts() {
     await navigator.clipboard.writeText(text);
     setCopiedKey(keyId);
     setTimeout(() => setCopiedKey(null), 2000);
-    toast({
-      title: "Copied",
-      description: "API key copied to clipboard",
-    });
+    toast.success("API key copied to clipboard");
   };
 
   const getStatusColor = (status: string) => {
