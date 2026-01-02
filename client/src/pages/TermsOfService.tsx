@@ -30,27 +30,53 @@ export default function TermsOfService() {
       });
   }, []);
 
-  // Handle scroll events
+  // Handle scroll events - with retry logic for when container isn't ready
   useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-
-    const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      const isAtBottom = scrollTop + clientHeight >= scrollHeight - 50;
-      if (isAtBottom) {
-        setHasScrolledToBottom(true);
+    if (isAuthenticated !== true) return; // Wait for auth check
+    
+    const setupScrollListener = () => {
+      const container = scrollContainerRef.current;
+      if (!container) {
+        // Container not ready, retry in 100ms
+        setTimeout(setupScrollListener, 100);
+        return;
       }
+
+      const handleScroll = () => {
+        const { scrollTop, scrollHeight, clientHeight } = container;
+        // More lenient check - within 100px of bottom
+        const isAtBottom = scrollTop + clientHeight >= scrollHeight - 100;
+        console.log('[TOS] Scroll check:', { scrollTop, scrollHeight, clientHeight, isAtBottom });
+        if (isAtBottom && !hasScrolledToBottom) {
+          console.log('[TOS] Reached bottom!');
+          setHasScrolledToBottom(true);
+        }
+      };
+
+      // Check if content fits without scrolling (or is very short)
+      const checkInitialState = () => {
+        if (container.scrollHeight <= container.clientHeight + 100) {
+          console.log('[TOS] Content fits without scrolling');
+          setHasScrolledToBottom(true);
+        }
+      };
+
+      // Run initial check after a small delay to ensure content is rendered
+      setTimeout(checkInitialState, 200);
+
+      container.addEventListener('scroll', handleScroll, { passive: true });
+      
+      // Also check on initial load in case user already scrolled
+      handleScroll();
+      
+      return () => container.removeEventListener('scroll', handleScroll);
     };
 
-    // Check if content fits without scrolling
-    if (container.scrollHeight <= container.clientHeight + 50) {
-      setHasScrolledToBottom(true);
-    }
-
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, []);
+    const cleanup = setupScrollListener();
+    return () => {
+      if (typeof cleanup === 'function') cleanup();
+    };
+  }, [isAuthenticated, hasScrolledToBottom]);
 
   // Handle accept click using fetch with credentials
   const handleAcceptClick = async () => {
