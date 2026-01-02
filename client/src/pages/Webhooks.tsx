@@ -23,8 +23,17 @@ import {
   XCircle,
   Settings2
 } from "lucide-react";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function Webhooks() {
+  // SEO meta tags
+  useSEO({
+    title: "Webhooks | TradeHook - Manage Trading Automation Endpoints",
+    description: "Create and manage webhook endpoints for automated trading. Connect TradingView alerts or NinjaTrader signals to execute trades on your Tradovate account.",
+    keywords: "trading webhooks, webhook automation, TradingView webhooks, trading endpoints, automated trade execution, webhook management",
+    canonicalPath: "/webhooks",
+    ogType: "website"
+  });
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedWebhook, setSelectedWebhook] = useState<number | null>(null);
   const [formData, setFormData] = useState({

@@ -11,8 +11,17 @@ import {
   Loader2,
   AlertTriangle
 } from "lucide-react";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function Dashboard() {
+  // SEO meta tags
+  useSEO({
+    title: "Dashboard | TradeHook - Trading Automation Overview",
+    description: "Monitor your TradeHook trading automation dashboard. View connected accounts, active webhooks, trade executions, and performance metrics.",
+    keywords: "trading dashboard, TradeHook dashboard, webhook monitoring, trade execution, futures trading analytics",
+    canonicalPath: "/dashboard",
+    ogType: "website"
+  });
   const { data: stats, isLoading } = trpc.trade.getStats.useQuery();
 
   const statCards = [

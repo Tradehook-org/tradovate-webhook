@@ -15,19 +15,23 @@ import {
   TrendingUp
 } from "lucide-react";
 import { Link } from "wouter";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import Footer from "@/components/Footer";
 import LanguageSelector from "@/components/LanguageSelector";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function Home() {
   const { user, loading, isAuthenticated } = useAuth();
   const { t } = useTranslation();
 
-  // Set page title for SEO
-  useEffect(() => {
-    document.title = "TradeHook - Secure TradingView Trade Automation";
-  }, []);
+  // SEO meta tags
+  useSEO({
+    title: "TradeHook - Secure TradingView & NinjaTrader Trade Automation",
+    description: "Automate your futures trading with TradeHook. Connect TradingView Pine Script alerts or NinjaTrader strategies to Tradovate for secure webhook execution.",
+    keywords: "TradeHook, trading automation, TradingView webhook, NinjaTrader, Tradovate, futures trading, Pine Script, algorithmic trading, automated trading, webhook alerts",
+    canonicalPath: "/",
+    ogType: "website"
+  });
 
   const features = [
     {

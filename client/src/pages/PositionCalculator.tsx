@@ -19,6 +19,7 @@ import {
   CheckCircle2
 } from "lucide-react";
 import { toast } from "sonner";
+import { useSEO } from "@/hooks/useSEO";
 
 // Futures contract specifications
 const FUTURES_CONTRACTS = {
@@ -41,6 +42,15 @@ const FUTURES_CONTRACTS = {
 type ContractSymbol = keyof typeof FUTURES_CONTRACTS;
 
 export default function PositionCalculator() {
+  // SEO meta tags
+  useSEO({
+    title: "Futures Position Calculator | TradeHook - Risk Management Tool",
+    description: "Calculate optimal futures position sizes based on account balance and risk tolerance. Supports ES, NQ, CL, GC, and more with real-time margin requirements.",
+    keywords: "futures position calculator, position sizing, risk management, futures trading, ES calculator, NQ calculator, margin calculator, stop loss calculator",
+    canonicalPath: "/calculator",
+    ogType: "website"
+  });
+
   const [accountBalance, setAccountBalance] = useState("50000");
   const [riskPercent, setRiskPercent] = useState("1");
   const [riskDollars, setRiskDollars] = useState("");

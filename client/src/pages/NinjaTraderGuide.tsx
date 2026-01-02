@@ -20,18 +20,23 @@ import {
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
 import LanguageSelector from "@/components/LanguageSelector";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function NinjaTraderGuide() {
   const { t } = useTranslation();
   const [expandedStep, setExpandedStep] = useState<number | null>(1);
 
-  // Set page title for SEO
-  useEffect(() => {
-    document.title = "NinjaTrader Automation Guide | TradeHook";
-  }, []);
+  // SEO meta tags
+  useSEO({
+    title: "NinjaTrader Automation Guide | TradeHook - Setup Tutorial",
+    description: "Step-by-step guide to automate NinjaTrader with TradeHook. Learn to set up webhooks, configure strategies, and execute trades automatically on Tradovate.",
+    keywords: "NinjaTrader guide, NinjaTrader automation, TradeHook setup, webhook configuration, NinjaScript tutorial, automated trading guide",
+    canonicalPath: "/ninjatrader-guide",
+    ogType: "article"
+  });
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);

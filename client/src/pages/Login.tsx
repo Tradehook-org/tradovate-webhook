@@ -7,8 +7,17 @@ import { Shield, Loader2, ArrowLeft, AlertCircle, Info, ExternalLink } from "luc
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Footer from "@/components/Footer";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function Login() {
+  // SEO meta tags
+  useSEO({
+    title: "Login | TradeHook - Connect Your Tradovate Account",
+    description: "Sign in to TradeHook with your Tradovate credentials. Securely connect your futures trading account for automated webhook execution.",
+    keywords: "TradeHook login, Tradovate login, futures trading account, trading automation login, webhook trading",
+    canonicalPath: "/login",
+    ogType: "website"
+  });
   const [, setLocation] = useLocation();
   const searchString = useSearch();
   const { refetch } = useAuth();

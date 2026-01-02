@@ -23,8 +23,17 @@ import {
   History,
   AlertTriangle
 } from "lucide-react";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function Security() {
+  // SEO meta tags
+  useSEO({
+    title: "Security Settings | TradeHook - Protect Your Trading Account",
+    description: "Configure TradeHook security settings. Enable 2FA, manage IP whitelist, review trusted devices, and monitor audit logs for your trading automation.",
+    keywords: "trading security, 2FA authentication, IP whitelist, account security, TradeHook security, trading account protection, audit logs",
+    canonicalPath: "/security",
+    ogType: "website"
+  });
   const [is2FADialogOpen, setIs2FADialogOpen] = useState(false);
   const [isIpDialogOpen, setIsIpDialogOpen] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');

@@ -19,8 +19,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Footer from "@/components/Footer";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function PineMart() {
+  // SEO meta tags
+  useSEO({
+    title: "PineMart | TradeHook - Pine Script Strategy Marketplace",
+    description: "Browse and purchase professional Pine Script trading strategies. Backtest algorithms, connect to TradeHook, and automate execution on your Tradovate account.",
+    keywords: "Pine Script marketplace, trading strategies, algorithm marketplace, strategy store, Pine Script indicators, TradeHook, automated trading, futures strategies",
+    canonicalPath: "/pinemart",
+    ogType: "website"
+  });
   const features = [
     {
       icon: LineChart,

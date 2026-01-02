@@ -12,6 +12,7 @@ import {
   TrendingUp,
   ExternalLink
 } from "lucide-react";
+import { useSEO } from "@/hooks/useSEO";
 
 // High-impact events that futures traders should watch
 const KEY_EVENTS = [
@@ -28,6 +29,15 @@ const KEY_EVENTS = [
 ];
 
 export default function EconomicCalendar() {
+  // SEO meta tags
+  useSEO({
+    title: "Economic Calendar | TradeHook - Futures Trading Events",
+    description: "Track high-impact economic events for futures trading. Monitor NFP, FOMC, CPI, GDP releases and their potential market impact on ES, NQ, and other contracts.",
+    keywords: "economic calendar, futures trading events, NFP, FOMC, CPI, GDP, market events, trading calendar, high impact news, futures news",
+    canonicalPath: "/economic-calendar",
+    ogType: "website"
+  });
+
   const [activeTab, setActiveTab] = useState("calendar");
 
   const getImpactBadge = (impact: string) => {

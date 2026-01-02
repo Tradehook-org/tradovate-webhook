@@ -13,16 +13,20 @@ import {
 import { Link } from "wouter";
 import Footer from "@/components/Footer";
 import LanguageSelector from "@/components/LanguageSelector";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useSEO } from "@/hooks/useSEO";
 
 export default function NinjaTraderPartner() {
   const { t } = useTranslation();
 
-  // Set page title for SEO
-  useEffect(() => {
-    document.title = "NinjaTrader Partner | TradeHook - Secure Trading Automation";
-  }, []);
+  // SEO meta tags
+  useSEO({
+    title: "NinjaTrader Partner | TradeHook - Futures Trading Platform Integration",
+    description: "Trade futures with NinjaTrader and TradeHook automation. Advanced charting, NinjaScript strategies, and seamless webhook execution on Tradovate accounts.",
+    keywords: "NinjaTrader, futures trading, NinjaScript, trading platform, Tradovate, algorithmic trading, TradeHook, automated trading, futures broker, CME, ES, NQ",
+    canonicalPath: "/ninjatrader",
+    ogType: "website"
+  });
 
   const ninjaTraderFeatures = [
     {
