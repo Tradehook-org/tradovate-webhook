@@ -308,6 +308,20 @@ export async function runMigrations() {
     `);
     console.log("[Migration] daily_performance table ready");
 
+    // Clean up duplicate tradovate_accounts (keep only the most recent one for each userId + tradovateAccountId)
+    try {
+      await db.execute(sql`
+        DELETE t1 FROM tradovate_accounts t1
+        INNER JOIN tradovate_accounts t2
+        WHERE t1.id < t2.id
+        AND t1.userId = t2.userId
+        AND t1.tradovateAccountId = t2.tradovateAccountId
+      `);
+      console.log("[Migration] Cleaned up duplicate tradovate_accounts");
+    } catch (e) {
+      console.log("[Migration] Duplicate cleanup failed (may be no duplicates):", e);
+    }
+
     // Update audit_logs enum to include new event types
     try {
       await db.execute(sql`

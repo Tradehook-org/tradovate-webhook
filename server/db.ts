@@ -161,6 +161,34 @@ export async function createTradovateAccount(account: InsertTradovateAccount): P
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
+  // Check if account already exists for this user
+  const existing = await db.select()
+    .from(tradovateAccounts)
+    .where(
+      and(
+        eq(tradovateAccounts.userId, account.userId),
+        eq(tradovateAccounts.tradovateAccountId, account.tradovateAccountId)
+      )
+    )
+    .limit(1);
+
+  if (existing.length > 0) {
+    // Update existing account
+    await db.update(tradovateAccounts)
+      .set({
+        encryptedAccessToken: account.encryptedAccessToken,
+        encryptedMdAccessToken: account.encryptedMdAccessToken,
+        tokenExpiresAt: account.tokenExpiresAt,
+        encryptionKeyId: account.encryptionKeyId,
+        isActive: account.isActive,
+        connectionStatus: account.connectionStatus,
+        lastConnected: account.lastConnected,
+      })
+      .where(eq(tradovateAccounts.id, existing[0].id));
+    return existing[0].id;
+  }
+
+  // Insert new account
   const result = await db.insert(tradovateAccounts).values(account);
   return result[0].insertId;
 }
