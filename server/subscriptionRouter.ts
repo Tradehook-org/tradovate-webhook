@@ -5,9 +5,7 @@ import * as db from "./db";
 import Stripe from 'stripe';
 
 // Initialize Stripe
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-04-30.basil',
-});
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 // Price ID for the $100/month subscription
 const SUBSCRIPTION_PRICE_ID = process.env.STRIPE_PRICE_ID || 'price_1SkzdMGSNmpM7cHllfD2AOGZ';
