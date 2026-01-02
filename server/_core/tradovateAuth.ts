@@ -2,7 +2,7 @@ import { Router } from "express";
 import type express from "express";
 import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env";
-import { upsertUser, getUserByOpenId, createTradovateAccount, getTradovateAccountsByUser, createEncryptionKey, getEncryptionKeyById, hasAcceptedTos, acceptTermsOfService } from "../db";
+import { upsertUser, getUserByOpenId, getUserById, createTradovateAccount, getTradovateAccountsByUser, createEncryptionKey, getEncryptionKeyById, hasAcceptedTos, acceptTermsOfService } from "../db";
 import crypto from "crypto";
 import { pqEncrypt, generateKyberKeyPair } from "../crypto/pqc";
 
@@ -31,7 +31,8 @@ const getRedirectUri = () => {
 const getJwtSecret = () => new TextEncoder().encode(ENV.jwtSecret);
 
 // Store OAuth state temporarily (in production, use Redis or database)
-const oauthStates = new Map<string, { environment: string; createdAt: number }>();
+// Now includes optional existingUserId for linking accounts
+const oauthStates = new Map<string, { environment: string; createdAt: number; existingUserId?: number }>();
 
 // Clean up old states periodically
 setInterval(() => {
@@ -116,6 +117,20 @@ async function verifySessionToken(token: string): Promise<Record<string, any> | 
 }
 
 /**
+ * Get user ID from session cookie if logged in
+ */
+async function getUserIdFromSession(req: express.Request): Promise<number | null> {
+  const sessionToken = req.cookies?.app_session_id;
+  if (!sessionToken) return null;
+  
+  const payload = await verifySessionToken(sessionToken);
+  if (!payload?.openId) return null;
+  
+  const user = await getUserByOpenId(payload.openId);
+  return user?.id || null;
+}
+
+/**
  * Get user's Tradovate accounts from API
  */
 async function getTradovateAccounts(
@@ -156,18 +171,31 @@ async function getTradovateAccounts(
 /**
  * OAuth Start - Redirects user to Tradovate login page
  * GET /api/auth/tradovate/start?environment=demo|live
+ * 
+ * If user is already logged in, this will LINK the new Tradovate account
+ * to their existing TradeHook user instead of creating a new user.
  */
-router.get("/tradovate/start", (req, res) => {
+router.get("/tradovate/start", async (req, res) => {
   try {
     const environment = (req.query.environment as string) || "demo";
+    
+    // Check if user is already logged in - if so, we'll link accounts
+    const existingUserId = await getUserIdFromSession(req);
+    
+    if (existingUserId) {
+      console.log(`[TradovateOAuth] User ${existingUserId} is linking a new Tradovate account`);
+    } else {
+      console.log(`[TradovateOAuth] New user starting OAuth flow`);
+    }
     
     // Generate a random state for CSRF protection
     const state = generateOAuthState();
     
-    // Store the state with environment info
+    // Store the state with environment info AND existing user ID if logged in
     oauthStates.set(state, { 
       environment, 
-      createdAt: Date.now() 
+      createdAt: Date.now(),
+      existingUserId: existingUserId || undefined,
     });
 
     // Construct the OAuth URL
@@ -194,6 +222,9 @@ router.get("/tradovate/start", (req, res) => {
 /**
  * OAuth Callback - Handles redirect from Tradovate after user login
  * GET /api/auth/tradovate/callback?code=xxx&state=xxx
+ * 
+ * If existingUserId was stored in state, accounts will be added to that user.
+ * Otherwise, a new user will be created or matched by Tradovate userId.
  */
 router.get("/tradovate/callback", async (req, res) => {
   try {
@@ -215,6 +246,7 @@ router.get("/tradovate/callback", async (req, res) => {
     oauthStates.delete(state as string); // Use state only once
 
     const environment = stateData.environment as "demo" | "live";
+    const existingUserId = stateData.existingUserId; // May be undefined for new users
 
     if (!code) {
       console.error("[TradovateOAuth] No authorization code received");
@@ -222,6 +254,9 @@ router.get("/tradovate/callback", async (req, res) => {
     }
 
     console.log(`[TradovateOAuth] Received callback with code, exchanging for token...`);
+    if (existingUserId) {
+      console.log(`[TradovateOAuth] Will link accounts to existing user ID: ${existingUserId}`);
+    }
 
     // Exchange code for access token
     const tokenUrl = environment === "demo" ? TRADOVATE_DEMO_TOKEN_URL : TRADOVATE_LIVE_TOKEN_URL;
@@ -335,29 +370,46 @@ router.get("/tradovate/callback", async (req, res) => {
     userName = userName || `User_${tradovateUserId}`;
 
     console.log(`[TradovateOAuth] Successfully obtained access token`);
-    console.log(`[TradovateOAuth] User: ${userName} (ID: ${tradovateUserId})`);
+    console.log(`[TradovateOAuth] Tradovate User: ${userName} (ID: ${tradovateUserId})`);
 
-    // Create a unique openId based on Tradovate userId
-    const openId = `tradovate_${tradovateUserId}_${environment}`;
-
-    // Get or create user in our database
-    let user = await getUserByOpenId(openId);
-
-    if (!user) {
-      // Create new user
-      await upsertUser({
-        openId,
-        name: userName,
-        email: `${userName}@tradovate.local`,
-        loginMethod: "tradovate_oauth",
-      });
-      user = await getUserByOpenId(openId);
+    // =========================================================================
+    // USER RESOLUTION: Link to existing user OR create/find by Tradovate ID
+    // =========================================================================
+    let user;
+    let openId: string;
+    
+    if (existingUserId) {
+      // User is already logged in - link accounts to their existing TradeHook user
+      user = await getUserById(existingUserId);
+      if (!user) {
+        console.error(`[TradovateOAuth] Existing user ${existingUserId} not found`);
+        return res.redirect("/login?error=user_not_found");
+      }
+      openId = user.openId;
+      console.log(`[TradovateOAuth] Linking Tradovate accounts to existing user: ${user.name} (ID: ${user.id})`);
     } else {
-      // Update last sign in
-      await upsertUser({
-        openId,
-        lastSignedIn: new Date(),
-      });
+      // No existing session - create or find user by Tradovate userId
+      openId = `tradovate_${tradovateUserId}_${environment}`;
+      user = await getUserByOpenId(openId);
+
+      if (!user) {
+        // Create new user
+        await upsertUser({
+          openId,
+          name: userName,
+          email: `${userName}@tradovate.local`,
+          loginMethod: "tradovate_oauth",
+        });
+        user = await getUserByOpenId(openId);
+        console.log(`[TradovateOAuth] Created new user: ${userName}`);
+      } else {
+        // Update last sign in
+        await upsertUser({
+          openId,
+          lastSignedIn: new Date(),
+        });
+        console.log(`[TradovateOAuth] Existing user found: ${user.name}`);
+      }
     }
 
     if (!user) {
@@ -399,7 +451,7 @@ router.get("/tradovate/callback", async (req, res) => {
         const encryptedMdAccessToken = mdAccessToken ? JSON.stringify(pqEncrypt(mdAccessToken, publicKey)) : null;
 
         for (const account of tradovateAccounts) {
-          console.log(`[TradovateOAuth] Storing account: ${account.name} (ID: ${account.id})`);
+          console.log(`[TradovateOAuth] Storing account: ${account.name} (ID: ${account.id}) for user ${user.id}`);
           
           await createTradovateAccount({
             userId: user.id,
@@ -418,7 +470,7 @@ router.get("/tradovate/callback", async (req, res) => {
           });
         }
 
-        console.log(`[TradovateOAuth] Successfully stored ${tradovateAccounts.length} accounts`);
+        console.log(`[TradovateOAuth] Successfully stored ${tradovateAccounts.length} accounts for user ${user.id}`);
       } catch (dbError: any) {
         console.error("[TradovateOAuth] Error storing accounts:", dbError);
         // Continue anyway - user can re-connect later
@@ -427,11 +479,11 @@ router.get("/tradovate/callback", async (req, res) => {
       console.log("[TradovateOAuth] No accounts found for this user");
     }
 
-    // Create JWT session token
+    // Create JWT session token (use the user's openId, not a new one)
     const sessionToken = await createSessionToken({
-      openId,
+      openId: user.openId,
       appId: ENV.appId,
-      name: userName,
+      name: user.name,
       tradovateUserId,
       environment,
     });
@@ -445,13 +497,13 @@ router.get("/tradovate/callback", async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
-    console.log(`[TradovateOAuth] OAuth login successful for ${userName}`);
+    console.log(`[TradovateOAuth] OAuth login successful for ${user.name}`);
 
     // Check if user has accepted Terms of Service
     const hasTos = await hasAcceptedTos(user.id);
     
     if (!hasTos) {
-      console.log(`[TradovateOAuth] User ${userName} needs to accept TOS`);
+      console.log(`[TradovateOAuth] User ${user.name} needs to accept TOS`);
       res.redirect("/terms-of-service");
     } else {
       // Redirect to accounts page to show connected accounts
@@ -498,10 +550,9 @@ async function authenticateWithTradovate(
     requestBody["p-ticket"] = pTicket;
   }
 
-  console.log(`[TradovateAuth] Authenticating with ${baseUrl}/auth/accesstokenrequest`);
-  console.log(`[TradovateAuth] CID: ${TRADOVATE_CID}, DeviceId: ${finalDeviceId.substring(0, 8)}...`);
-
   try {
+    console.log(`[TradovateAuth] Authenticating ${username} with ${environment} environment`);
+    
     const response = await fetch(`${baseUrl}/auth/accesstokenrequest`, {
       method: "POST",
       headers: {
@@ -511,231 +562,233 @@ async function authenticateWithTradovate(
       body: JSON.stringify(requestBody),
     });
 
-    console.log(`[TradovateAuth] Response status: ${response.status}`);
+    const data: TradovateAuthResponse = await response.json();
     
-    const responseText = await response.text();
-    console.log(`[TradovateAuth] Response body (first 500 chars): ${responseText.substring(0, 500)}`);
+    // Check for errors
+    if (data.errorText || data.error) {
+      return { success: false, error: data.errorText || data.error };
+    }
 
-    let data: TradovateAuthResponse;
-    try {
-      data = JSON.parse(responseText);
-    } catch (parseError) {
-      console.error(`[TradovateAuth] Failed to parse response as JSON`);
+    // Check for device verification required
+    if (data["p-ticket"]) {
       return { 
         success: false, 
-        error: `Server returned non-JSON response (status ${response.status}).` 
+        error: "Device verification required",
+        data: data 
       };
     }
 
+    // Check for captcha required
+    if (data["p-captcha"]) {
+      return { success: false, error: "Captcha verification required" };
+    }
+
+    // Success
     if (data.accessToken) {
-      console.log(`[TradovateAuth] Authentication successful for ${username}`);
       return { success: true, data };
-    } else if (data.errorText) {
-      console.log(`[TradovateAuth] Authentication error: ${data.errorText}`);
-      return { success: false, error: data.errorText };
-    } else if (data["p-ticket"]) {
-      console.log(`[TradovateAuth] Device verification required for ${username}`);
-      return { 
-        success: false, 
-        error: `Device verification required. Please check your email.`,
-        data 
-      };
-    } else {
-      console.log(`[TradovateAuth] Unknown response format:`, data);
-      return { success: false, error: "Authentication failed - unexpected response format" };
     }
+
+    return { success: false, error: "Unknown authentication error" };
   } catch (error: any) {
-    console.error("[TradovateAuth] Network error:", error);
-    return { success: false, error: `Network error: ${error.message || "Unable to connect to Tradovate"}` };
+    console.error("[TradovateAuth] Authentication error:", error);
+    return { success: false, error: error.message };
   }
 }
 
 /**
- * Direct Login endpoint - authenticates user with Tradovate (backward compatibility)
+ * Direct login endpoint (for users who prefer username/password)
+ * POST /api/auth/tradovate/login
  */
-router.post("/login", async (req, res) => {
+router.post("/tradovate/login", async (req, res) => {
   try {
-    const { username, password, environment = "demo" } = req.body;
+    const { username, password, environment = "demo", pTicket } = req.body;
 
     if (!username || !password) {
-      return res.status(400).json({ 
-        success: false, 
-        error: "Username and password are required" 
-      });
+      return res.status(400).json({ error: "Username and password are required" });
     }
 
+    // Check if user is already logged in - if so, we'll link accounts
+    const existingUserId = await getUserIdFromSession(req);
+
     const authResult = await authenticateWithTradovate(
-      username, 
-      password, 
-      environment as "demo" | "live"
+      username,
+      password,
+      environment,
+      undefined,
+      pTicket
     );
 
     if (!authResult.success) {
-      return res.status(401).json({ 
-        success: false, 
-        error: authResult.error 
-      });
+      // Check if device verification is needed
+      if (authResult.data?.["p-ticket"]) {
+        return res.status(200).json({
+          requiresVerification: true,
+          pTicket: authResult.data["p-ticket"],
+          pTime: authResult.data["p-time"],
+          message: "Please check your email for a verification code",
+        });
+      }
+
+      return res.status(401).json({ error: authResult.error });
     }
 
     const tradovateData = authResult.data!;
     const openId = `tradovate_${tradovateData.userId}_${environment}`;
     const userName = tradovateData.name || username;
 
-    // Get or create user
-    let user = await getUserByOpenId(openId);
-    if (!user) {
-      await upsertUser({
-        openId,
-        name: userName,
-        email: `${userName}@tradovate.local`,
-        loginMethod: "tradovate_direct",
-      });
+    // Determine which user to use
+    let user;
+    if (existingUserId) {
+      // Link to existing user
+      user = await getUserById(existingUserId);
+      console.log(`[TradovateAuth] Linking accounts to existing user: ${user?.name}`);
+    } else {
+      // Get or create user by Tradovate ID
       user = await getUserByOpenId(openId);
+      if (!user) {
+        await upsertUser({
+          openId,
+          name: userName,
+          email: `${userName}@tradovate.local`,
+          loginMethod: "tradovate_direct",
+        });
+        user = await getUserByOpenId(openId);
+      }
+    }
+
+    if (!user) {
+      return res.status(500).json({ error: "Failed to create user" });
     }
 
     // Create session token
     const sessionToken = await createSessionToken({
-      openId,
+      openId: user.openId,
       appId: ENV.appId,
-      name: userName,
+      name: user.name,
       tradovateUserId: tradovateData.userId,
       environment,
     });
 
-    // Set cookie with proper options
+    // Set session cookie
     res.cookie("app_session_id", sessionToken, {
       httpOnly: true,
-      secure: true, // Always secure for production
-      sameSite: "lax", // Use lax for same-site navigation
-      path: "/", // Ensure cookie is available on all paths
+      secure: true,
+      sameSite: "lax",
+      path: "/",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    return res.json({
+    res.json({
       success: true,
       user: {
-        name: userName,
+        name: user.name,
         userId: tradovateData.userId,
         environment,
       },
     });
-
   } catch (error: any) {
     console.error("[TradovateAuth] Login error:", error);
-    return res.status(500).json({ 
-      success: false, 
-      error: "Internal server error" 
-    });
+    res.status(500).json({ error: error.message });
   }
 });
 
 /**
  * Logout endpoint
+ * POST /api/auth/logout
  */
 router.post("/logout", (req, res) => {
-  res.clearCookie("app_session_id");
-  return res.json({ success: true });
+  res.clearCookie("app_session_id", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+  });
+  res.json({ success: true });
 });
 
 /**
- * Get current session
+ * Get current session info
+ * GET /api/auth/session
  */
 router.get("/session", async (req, res) => {
   try {
-    const token = req.cookies?.app_session_id;
-    if (!token) {
+    const sessionToken = req.cookies?.app_session_id;
+    
+    if (!sessionToken) {
       return res.json({ authenticated: false });
     }
 
-    const payload = await verifySessionToken(token);
+    const payload = await verifySessionToken(sessionToken);
+    
     if (!payload) {
       return res.json({ authenticated: false });
     }
 
-    const user = await getUserByOpenId(payload.openId as string);
+    // Get user from database
+    const user = await getUserByOpenId(payload.openId);
+    
     if (!user) {
       return res.json({ authenticated: false });
     }
 
-    return res.json({
+    // Get user's Tradovate accounts
+    const accounts = await getTradovateAccountsByUser(user.id);
+
+    res.json({
       authenticated: true,
       user: {
         id: user.id,
         name: user.name,
         email: user.email,
-        openId: user.openId,
+        role: user.role,
+        twoFactorEnabled: user.twoFactorEnabled,
+        tosAccepted: !!user.tosAcceptedAt,
+      },
+      tradovate: {
+        userId: payload.tradovateUserId,
         environment: payload.environment,
+        accountCount: accounts.length,
       },
     });
-  } catch (error) {
-    return res.json({ authenticated: false });
+  } catch (error: any) {
+    console.error("[TradovateAuth] Session check error:", error);
+    res.json({ authenticated: false });
   }
 });
 
 /**
  * Accept Terms of Service
+ * POST /api/auth/accept-tos
  */
 router.post("/accept-tos", async (req, res) => {
   try {
-    const token = req.cookies?.app_session_id;
-    if (!token) {
-      return res.status(401).json({ success: false, error: "Not authenticated" });
+    const sessionToken = req.cookies?.app_session_id;
+    
+    if (!sessionToken) {
+      return res.status(401).json({ error: "Not authenticated" });
     }
 
-    const payload = await verifySessionToken(token);
+    const payload = await verifySessionToken(sessionToken);
+    
     if (!payload) {
-      return res.status(401).json({ success: false, error: "Invalid session" });
+      return res.status(401).json({ error: "Invalid session" });
     }
 
-    const user = await getUserByOpenId(payload.openId as string);
+    const user = await getUserByOpenId(payload.openId);
+    
     if (!user) {
-      return res.status(401).json({ success: false, error: "User not found" });
+      return res.status(401).json({ error: "User not found" });
     }
 
-    // Accept TOS
     await acceptTermsOfService(user.id, "1.0");
-    console.log(`[TradovateAuth] User ${user.name} accepted TOS`);
 
-    return res.json({ success: true });
+    res.json({ success: true });
   } catch (error: any) {
     console.error("[TradovateAuth] Accept TOS error:", error);
-    return res.status(500).json({ success: false, error: "Failed to accept TOS" });
+    res.status(500).json({ error: error.message });
   }
 });
 
-/**
- * Check if user has accepted TOS
- */
-router.get("/tos-status", async (req, res) => {
-  try {
-    const token = req.cookies?.app_session_id;
-    if (!token) {
-      return res.json({ accepted: false, authenticated: false });
-    }
-
-    const payload = await verifySessionToken(token);
-    if (!payload) {
-      return res.json({ accepted: false, authenticated: false });
-    }
-
-    const user = await getUserByOpenId(payload.openId as string);
-    if (!user) {
-      return res.json({ accepted: false, authenticated: false });
-    }
-
-    const hasTos = await hasAcceptedTos(user.id);
-    return res.json({ accepted: hasTos, authenticated: true });
-  } catch (error) {
-    return res.json({ accepted: false, authenticated: false });
-  }
-});
-
-/**
- * Register Tradovate auth routes with Express app
- */
-export function registerTradovateAuthRoutes(app: express.Application) {
+export function registerTradovateAuthRoutes(app: express.Express) {
   app.use("/api/auth", router);
 }
-
-export default router;
-export { authenticateWithTradovate, getTradovateAccounts };
