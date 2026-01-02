@@ -25,6 +25,8 @@ import NinjaTraderAccounts from "./pages/NinjaTraderAccounts";
 import TradingViewPartner from "./pages/TradingViewPartner";
 import PineTestPartner from "./pages/PineTestPartner";
 import KinetickPartner from "./pages/KinetickPartner";
+import Blog from "./pages/Blog";
+import BlogArticle from "./pages/BlogArticle";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -63,6 +65,9 @@ function Router() {
       <Route path="/backtester" component={PineTestPartner} />
       <Route path="/kinetick" component={KinetickPartner} />
       <Route path="/market-data" component={KinetickPartner} />
+      <Route path="/blog" component={Blog} />
+      <Route path="/blog/:slug" component={BlogArticle} />
+      <Route path="/resources" component={Blog} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
