@@ -164,8 +164,9 @@ router.post('/api/setup/migrate', async (req: Request, res: Response) => {
     const db = await getDb();
     const results: string[] = [];
     
-    // Add whitelist columns and email preferences
+    // Add whitelist columns, email preferences, and risk_settings columns
     const alterStatements = [
+      // User table columns
       `ALTER TABLE users ADD COLUMN isLifetimeWhitelisted BOOLEAN DEFAULT FALSE`,
       `ALTER TABLE users ADD COLUMN whitelistedAt TIMESTAMP NULL`,
       `ALTER TABLE users ADD COLUMN whitelistedReason VARCHAR(255) NULL`,
@@ -173,6 +174,10 @@ router.post('/api/setup/migrate', async (req: Request, res: Response) => {
       `ALTER TABLE users ADD COLUMN personalEmailVerified BOOLEAN DEFAULT FALSE`,
       `ALTER TABLE users ADD COLUMN personalEmailVerifiedAt TIMESTAMP NULL`,
       `ALTER TABLE users ADD COLUMN emailPreferences JSON NULL`,
+      // Risk settings table columns
+      `ALTER TABLE risk_settings ADD COLUMN peakBalance DECIMAL(15,2) DEFAULT NULL`,
+      `ALTER TABLE risk_settings ADD COLUMN killSwitchReason VARCHAR(255) NULL`,
+      `ALTER TABLE risk_settings ADD COLUMN killSwitchActivatedAt TIMESTAMP NULL`,
     ];
     
     for (const stmt of alterStatements) {
