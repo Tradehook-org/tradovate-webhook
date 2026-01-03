@@ -2,9 +2,20 @@ import { Request, Response } from 'express';
 import Stripe from 'stripe';
 import * as db from './db';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-04-30.basil',
-});
+// Lazy Stripe initialization to prevent test failures when STRIPE_SECRET_KEY is not set
+let _stripe: Stripe | null = null;
+
+function getStripe(): Stripe {
+  if (!_stripe) {
+    if (!process.env.STRIPE_SECRET_KEY) {
+      throw new Error('STRIPE_SECRET_KEY environment variable is required');
+    }
+    _stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+      apiVersion: '2025-04-30.basil',
+    });
+  }
+  return _stripe;
+}
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const signature = req.headers['stripe-signature'] as string;
@@ -19,7 +30,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
 
   try {
     if (webhookSecret) {
-      event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
+      event = getStripe().webhooks.constructEvent(req.body, signature, webhookSecret);
     } else {
       // For development without webhook secret
       event = JSON.parse(req.body.toString()) as Stripe.Event;
@@ -87,7 +98,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   const customerId = session.customer as string;
 
   // Get subscription details from Stripe
-  const stripeSubscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const stripeSubscription = await getStripe().subscriptions.retrieve(subscriptionId);
 
   await db.upsertSubscription(userId, {
     stripeCustomerId: customerId,

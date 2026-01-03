@@ -4,8 +4,18 @@ import { TRPCError } from "@trpc/server";
 import * as db from "./db";
 import Stripe from 'stripe';
 
-// Initialize Stripe
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+// Lazy Stripe initialization to prevent test failures when STRIPE_SECRET_KEY is not set
+let _stripe: Stripe | null = null;
+
+function getStripe(): Stripe {
+  if (!_stripe) {
+    if (!process.env.STRIPE_SECRET_KEY) {
+      throw new Error('STRIPE_SECRET_KEY environment variable is required');
+    }
+    _stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  }
+  return _stripe;
+}
 
 // Price ID for the $100/month subscription
 const SUBSCRIPTION_PRICE_ID = process.env.STRIPE_PRICE_ID || 'price_1SkzdMGSNmpM7cHllfD2AOGZ';
@@ -96,7 +106,7 @@ export const subscriptionRouter = router({
         sessionParams.customer_email = user.email;
       }
 
-      const session = await stripe.checkout.sessions.create(sessionParams);
+      const session = await getStripe().checkout.sessions.create(sessionParams);
       return { checkoutUrl: session.url };
     } catch (error: any) {
       console.error('Checkout session error:', error);
@@ -115,7 +125,7 @@ export const subscriptionRouter = router({
     const baseUrl = process.env.APP_URL || 'https://tradehook.org';
 
     try {
-      const session = await stripe.billingPortal.sessions.create({
+      const session = await getStripe().billingPortal.sessions.create({
         customer: subscription.stripeCustomerId,
         return_url: `${baseUrl}/subscription`,
       });
@@ -136,7 +146,7 @@ export const subscriptionRouter = router({
     }
 
     try {
-      await stripe.subscriptions.update(subscription.stripeSubscriptionId, {
+      await getStripe().subscriptions.update(subscription.stripeSubscriptionId, {
         cancel_at_period_end: true,
       });
 
@@ -158,7 +168,7 @@ export const subscriptionRouter = router({
     }
 
     try {
-      await stripe.subscriptions.update(subscription.stripeSubscriptionId, {
+      await getStripe().subscriptions.update(subscription.stripeSubscriptionId, {
         cancel_at_period_end: false,
       });
 
@@ -186,7 +196,7 @@ export const subscriptionRouter = router({
     }
 
     try {
-      const invoices = await stripe.invoices.list({
+      const invoices = await getStripe().invoices.list({
         customer: subscription.stripeCustomerId,
         limit: 10,
       });
