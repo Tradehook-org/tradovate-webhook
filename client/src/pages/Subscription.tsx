@@ -21,6 +21,7 @@ import {
   Clock,
   Receipt,
   RefreshCw,
+  ArrowLeft,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -156,8 +157,20 @@ export default function Subscription() {
     );
   }
 
+  const [, navigate] = useLocation();
+
   return (
     <div className="container max-w-6xl mx-auto py-8 px-4">
+      {/* Back Button */}
+      <Button
+        variant="ghost"
+        onClick={() => navigate("/")}
+        className="mb-4 text-gray-400 hover:text-white hover:bg-gray-800"
+      >
+        <ArrowLeft className="h-4 w-4 mr-2" />
+        Back to Dashboard
+      </Button>
+
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-white mb-2">Subscription</h1>
         <p className="text-gray-400">Manage your TradeHook Pro subscription</p>

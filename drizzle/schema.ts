@@ -27,6 +27,31 @@ export const users = mysqlTable("users", {
   // Terms of Service acceptance
   tosAcceptedAt: timestamp("tosAcceptedAt"),
   tosVersion: varchar("tosVersion", { length: 20 }),
+  
+  // Personal email (separate from OAuth email for communications)
+  personalEmail: varchar("personalEmail", { length: 320 }),
+  personalEmailVerified: boolean("personalEmailVerified").default(false),
+  personalEmailVerifiedAt: timestamp("personalEmailVerifiedAt"),
+  
+  // Email preferences
+  emailPreferences: json("emailPreferences").$type<{
+    subscriptionReminders: boolean;
+    renewalNotices: boolean;
+    marketingEmails: boolean;
+    systemAlerts: boolean;
+    tradeNotifications: boolean;
+  }>().default({
+    subscriptionReminders: true,
+    renewalNotices: true,
+    marketingEmails: false,
+    systemAlerts: true,
+    tradeNotifications: true
+  }),
+  
+  // Lifetime whitelist (free access forever)
+  isLifetimeWhitelisted: boolean("isLifetimeWhitelisted").default(false),
+  whitelistedAt: timestamp("whitelistedAt"),
+  whitelistedReason: varchar("whitelistedReason", { length: 255 }),
 });
 
 export type User = typeof users.$inferSelect;

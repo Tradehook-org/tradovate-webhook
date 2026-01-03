@@ -1,4 +1,4 @@
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, or, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import { 
@@ -1064,6 +1064,61 @@ export async function createPayment(payment: InsertPayment): Promise<number> {
 // ==================== Subscription Check for Paywall ====================
 
 export async function hasActiveSubscription(userId: number): Promise<boolean> {
+  // First check if user is whitelisted for lifetime access
+  const user = await getUserById(userId);
+  if (user?.isLifetimeWhitelisted) {
+    return true;
+  }
+  
+  // Then check regular subscription status
   const subscription = await getSubscriptionByUser(userId);
   return subscription?.status === 'active' || subscription?.status === 'trialing';
+}
+
+/**
+ * Check if an email is whitelisted for lifetime access
+ * Used during signup to auto-grant whitelist status
+ */
+export async function isEmailWhitelisted(email: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  
+  const whitelistedUser = await db.select()
+    .from(users)
+    .where(
+      and(
+        or(
+          eq(users.email, email),
+          eq(users.personalEmail, email)
+        ),
+        eq(users.isLifetimeWhitelisted, true)
+      )
+    )
+    .limit(1);
+  
+  return whitelistedUser.length > 0;
+}
+
+/**
+ * Get whitelist entry by email (for merging during signup)
+ */
+export async function getWhitelistEntry(email: string) {
+  const db = await getDb();
+  if (!db) return null;
+  
+  const result = await db.select()
+    .from(users)
+    .where(
+      and(
+        or(
+          eq(users.email, email),
+          eq(users.personalEmail, email)
+        ),
+        eq(users.isLifetimeWhitelisted, true),
+        like(users.openId, 'whitelist_%')
+      )
+    )
+    .limit(1);
+  
+  return result.length > 0 ? result[0] : null;
 }

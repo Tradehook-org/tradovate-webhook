@@ -27,6 +27,7 @@ import PineTestPartner from "./pages/PineTestPartner";
 import KinetickPartner from "./pages/KinetickPartner";
 import Blog from "./pages/Blog";
 import BlogArticle from "./pages/BlogArticle";
+import AdminHub from "./pages/AdminHub";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -68,6 +69,8 @@ function Router() {
       <Route path="/blog" component={Blog} />
       <Route path="/blog/:slug" component={BlogArticle} />
       <Route path="/resources" component={Blog} />
+      <Route path="/admin" component={AdminHub} />
+      <Route path="/admin-hub" component={AdminHub} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
