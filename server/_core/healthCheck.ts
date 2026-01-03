@@ -83,9 +83,11 @@ function checkMemory(): ComponentHealth {
   const heapTotalMB = Math.round(usage.heapTotal / 1024 / 1024);
   const rssMB = Math.round(usage.rss / 1024 / 1024);
   
-  // Consider unhealthy if heap usage > 90%
+  // Consider unhealthy if heap usage > 95%
+  // Note: Node.js V8 heap naturally operates at high utilization (90%+)
+  // This is normal behavior - V8 allocates small initial heap and GCs when needed
   const heapPercentage = (usage.heapUsed / usage.heapTotal) * 100;
-  const isHealthy = heapPercentage < 90;
+  const isHealthy = heapPercentage < 95;
   
   return {
     status: isHealthy ? 'healthy' : 'unhealthy',
