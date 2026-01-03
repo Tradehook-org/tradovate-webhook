@@ -424,9 +424,10 @@ export async function handleWebhook(req: Request, res: Response) {
   } catch (error: any) {
     console.error(`[Webhook] Unexpected error:`, error);
     
+    // Sanitize error - don't expose internal details to external callers
     return res.status(500).json({
       error: 'Internal server error',
-      message: error.message,
+      message: 'An unexpected error occurred while processing the webhook',
     });
   }
 }

@@ -338,56 +338,114 @@ function getContractMonths(symbol: string): number[] {
 }
 
 /**
+ * Calculate the 3rd Friday of a given month (typical futures expiration)
+ * @param year - Full year (e.g., 2026)
+ * @param month - Month (1-indexed)
+ * @returns Date of the 3rd Friday
+ */
+function getThirdFriday(year: number, month: number): Date {
+  // Start with the first day of the month
+  const firstDay = new Date(year, month - 1, 1);
+  // Find the first Friday (day 5 = Friday)
+  const firstFriday = 1 + ((5 - firstDay.getDay() + 7) % 7);
+  // Third Friday is 14 days after the first Friday
+  return new Date(year, month - 1, firstFriday + 14);
+}
+
+/**
+ * Get the rollover date for a specific symbol
+ * Different products have different expiration rules:
+ * - ES/NQ/YM: 3rd Friday of contract month at 9:30 AM ET
+ * - CL/NG: ~20th of the month PRIOR to contract month
+ * - GC/SI: ~27th of the month PRIOR to contract month
+ * @param symbol - Root symbol
+ * @param contractMonth - Contract month (1-indexed)
+ * @param contractYear - Full year
+ * @returns Date to roll to next contract
+ */
+function getRolloverDate(symbol: string, contractMonth: number, contractYear: number): Date {
+  const root = symbol.toUpperCase();
+  
+  // Energy products (CL, NG, RB, HO) - expire ~20th of prior month
+  if (['CL', 'NG', 'RB', 'HO', 'BZ'].includes(root)) {
+    const priorMonth = contractMonth === 1 ? 12 : contractMonth - 1;
+    const priorYear = contractMonth === 1 ? contractYear - 1 : contractYear;
+    return new Date(priorYear, priorMonth - 1, 20);
+  }
+  
+  // Metals (GC, SI, HG, PL, PA) - expire ~27th of prior month
+  if (['GC', 'SI', 'HG', 'PL', 'PA', 'MGC'].includes(root)) {
+    const priorMonth = contractMonth === 1 ? 12 : contractMonth - 1;
+    const priorYear = contractMonth === 1 ? contractYear - 1 : contractYear;
+    return new Date(priorYear, priorMonth - 1, 27);
+  }
+  
+  // Default: 3rd Friday of contract month (ES, NQ, YM, RTY, etc.)
+  // Roll 2 days before expiration to be safe
+  const thirdFriday = getThirdFriday(contractYear, contractMonth);
+  thirdFriday.setDate(thirdFriday.getDate() - 2);
+  return thirdFriday;
+}
+
+/**
  * Calculate the front month contract for a given symbol
+ * Uses actual expiration dates instead of simplified 15th-of-month rule
  * @param symbol - The root symbol (e.g., 'ES', 'CL')
  * @returns Object with month and year
  */
 export function getFrontMonthContract(symbol: string): { month: number; year: number } {
   const now = new Date();
-  let month = now.getMonth() + 1; // 1-indexed
-  let year = now.getFullYear() % 100; // 2-digit year
+  const currentMonth = now.getMonth() + 1; // 1-indexed
+  const currentYear = now.getFullYear();
   
   const contractMonths = getContractMonths(symbol);
   const isMonthly = contractMonths.length === 12;
   
+  // Find the next contract month
+  let contractMonth: number;
+  let contractYear = currentYear;
+  
   if (isMonthly) {
-    // Monthly contracts: use current month if before 15th, otherwise next month
-    if (now.getDate() > 15) {
-      month++;
-      if (month > 12) {
-        month = 1;
-        year++;
-      }
-    }
+    // Monthly contracts: start with current month
+    contractMonth = currentMonth;
   } else {
     // Quarterly or specific months: find next available contract month
-    let foundMonth = contractMonths.find(m => m > month);
-    
-    if (!foundMonth) {
+    const nextMonth = contractMonths.find(m => m >= currentMonth);
+    if (nextMonth) {
+      contractMonth = nextMonth;
+    } else {
       // Roll to next year's first contract month
-      foundMonth = contractMonths[0];
-      year++;
+      contractMonth = contractMonths[0];
+      contractYear++;
     }
-    
-    // If we're in the contract month but past expiration (typically 3rd Friday)
-    // move to next contract
-    if (month === foundMonth && now.getDate() > 15) {
-      const idx = contractMonths.indexOf(foundMonth);
-      if (idx === contractMonths.length - 1) {
-        foundMonth = contractMonths[0];
-        year++;
-      } else {
-        foundMonth = contractMonths[idx + 1];
-      }
-    }
-    
-    month = foundMonth;
   }
   
-  // Handle year rollover
-  if (year >= 100) year = year % 100;
+  // Check if we should roll to the next contract
+  const rolloverDate = getRolloverDate(symbol, contractMonth, contractYear);
   
-  return { month, year };
+  if (now >= rolloverDate) {
+    // Need to roll to next contract
+    if (isMonthly) {
+      contractMonth++;
+      if (contractMonth > 12) {
+        contractMonth = 1;
+        contractYear++;
+      }
+    } else {
+      const idx = contractMonths.indexOf(contractMonth);
+      if (idx === contractMonths.length - 1) {
+        contractMonth = contractMonths[0];
+        contractYear++;
+      } else {
+        contractMonth = contractMonths[idx + 1];
+      }
+    }
+  }
+  
+  return { 
+    month: contractMonth, 
+    year: contractYear % 100 // Return 2-digit year
+  };
 }
 
 // ============================================================================

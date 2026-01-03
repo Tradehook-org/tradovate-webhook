@@ -281,3 +281,7 @@ export function stopNotificationProcessor(): void {
     console.log('[Notification] Queue processor stopped');
   }
 }
+
+// Cleanup on process exit
+process.on('SIGTERM', stopNotificationProcessor);
+process.on('SIGINT', stopNotificationProcessor);

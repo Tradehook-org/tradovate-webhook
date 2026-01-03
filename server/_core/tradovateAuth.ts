@@ -35,7 +35,7 @@ const getJwtSecret = () => new TextEncoder().encode(ENV.jwtSecret);
 const oauthStates = new Map<string, { environment: string; createdAt: number; existingUserId?: number }>();
 
 // Clean up old states periodically
-setInterval(() => {
+const oauthStateCleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [state, data] of oauthStates.entries()) {
     if (now - data.createdAt > 10 * 60 * 1000) { // 10 minutes
@@ -43,6 +43,10 @@ setInterval(() => {
     }
   }
 }, 60 * 1000);
+
+// Cleanup on process exit
+process.on('SIGTERM', () => clearInterval(oauthStateCleanupInterval));
+process.on('SIGINT', () => clearInterval(oauthStateCleanupInterval));
 
 interface TradovateAuthResponse {
   accessToken?: string;
@@ -348,8 +352,8 @@ router.get("/tradovate/callback", async (req, res) => {
           const accountsData = await accountsResponse.json();
           console.log("[TradovateOAuth] /account/list response:", JSON.stringify(accountsData).substring(0, 500));
           if (Array.isArray(accountsData) && accountsData.length > 0) {
-            tradovateUserId = accountsData[0].userId;
-            userName = userName || accountsData[0].name;
+            tradovateUserId = accountsData[0]?.userId;
+            userName = userName || accountsData[0]?.name;
           }
         } else {
           console.error(`[TradovateOAuth] /account/list endpoint failed: ${accountsResponse.status}`);
@@ -512,7 +516,11 @@ router.get("/tradovate/callback", async (req, res) => {
 
   } catch (error: any) {
     console.error("[TradovateOAuth] Callback error:", error);
-    res.redirect(`/login?error=${encodeURIComponent(error.message || "callback_error")}`);
+    // Sanitize error message - don't expose internal details to client
+    const safeError = error.message?.includes('2FA') ? 'two_factor_required' 
+      : error.message?.includes('credentials') ? 'invalid_credentials'
+      : 'connection_error';
+    res.redirect(`/login?error=${safeError}`);
   }
 });
 
@@ -688,7 +696,12 @@ router.post("/tradovate/login", async (req, res) => {
     });
   } catch (error: any) {
     console.error("[TradovateAuth] Login error:", error);
-    res.status(500).json({ error: error.message });
+    // Sanitize error - don't expose internal details
+    const safeMessage = error.message?.includes('2FA') ? 'Two-factor authentication required'
+      : error.message?.includes('credentials') ? 'Invalid credentials'
+      : error.message?.includes('network') ? 'Connection error - please try again'
+      : 'Authentication failed';
+    res.status(401).json({ error: safeMessage });
   }
 });
 

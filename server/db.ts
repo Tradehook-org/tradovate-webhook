@@ -235,7 +235,8 @@ export async function getTradovateAccountsByUser(userId: number): Promise<Tradov
 
   return await db.select()
     .from(tradovateAccounts)
-    .where(eq(tradovateAccounts.userId, userId));
+    .where(eq(tradovateAccounts.userId, userId))
+    .limit(100);
 }
 
 export async function getTradovateAccountById(id: number): Promise<TradovateAccount | undefined> {
@@ -296,7 +297,8 @@ export async function getWebhooksByUser(userId: number): Promise<Webhook[]> {
 
   return await db.select()
     .from(webhooks)
-    .where(eq(webhooks.userId, userId));
+    .where(eq(webhooks.userId, userId))
+    .limit(100);
 }
 
 export async function getWebhookByToken(token: string): Promise<Webhook | undefined> {
@@ -426,7 +428,8 @@ export async function getIpWhitelistByUser(userId: number): Promise<IpWhitelist[
 
   return await db.select()
     .from(ipWhitelist)
-    .where(eq(ipWhitelist.userId, userId));
+    .where(eq(ipWhitelist.userId, userId))
+    .limit(100);
 }
 
 export async function deleteIpWhitelist(id: number, userId: number) {
@@ -456,7 +459,8 @@ export async function getTrustedDevicesByUser(userId: number): Promise<TrustedDe
     .where(and(
       eq(trustedDevices.userId, userId),
       eq(trustedDevices.isActive, true)
-    ));
+    ))
+    .limit(100);
 }
 
 export async function findTrustedDevice(userId: number, fingerprint: string): Promise<TrustedDevice | undefined> {
@@ -666,7 +670,7 @@ export async function getRiskSettingsByUser(userId: number): Promise<RiskSetting
   if (!db) return [];
 
   const result = await db.execute(
-    `SELECT * FROM risk_settings WHERE userId = ?`,
+    `SELECT * FROM risk_settings WHERE userId = ? LIMIT 100`,
     [userId]
   );
   return result[0] as RiskSettings[];
@@ -883,7 +887,7 @@ export async function getPerformanceStats(userId: number, tradovateAccountId?: n
     params.push(tradovateAccountId);
   }
   
-  query += ` ORDER BY tradeDate ASC`;
+  query += ` ORDER BY tradeDate ASC LIMIT 365`; // Limit to 1 year of data
 
   const result = await db.execute(query, params);
   const rows = result[0] as DailyPerformance[];

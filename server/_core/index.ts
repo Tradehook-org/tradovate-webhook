@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import cors from "cors";
 import cookieParser from "cookie-parser";
 import { runMigrations } from "./migrate";
 import { createServer } from "http";
@@ -98,6 +99,32 @@ async function startServer() {
   
   // Cookie parser middleware - MUST be before auth routes
   app.use(cookieParser());
+
+  // CORS configuration - whitelist allowed origins
+  const allowedOrigins = [
+    'https://tradehook.org',
+    'https://www.tradehook.org',
+    process.env.APP_URL,
+    // Allow localhost in development
+    ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:3000', 'http://localhost:5173'] : []),
+  ].filter(Boolean) as string[];
+
+  app.use(cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (mobile apps, curl, etc.)
+      if (!origin) return callback(null, true);
+      
+      if (allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        console.warn(`[CORS] Blocked request from origin: ${origin}`);
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID', 'X-API-Key'],
+  }));
 
   // Structured request logging (after body parser, before routes)
   app.use(requestLogger);
