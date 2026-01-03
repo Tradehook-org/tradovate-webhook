@@ -29,6 +29,7 @@ import Blog from "./pages/Blog";
 import BlogArticle from "./pages/BlogArticle";
 import AdminHub from "./pages/AdminHub";
 import Profile from "./pages/Profile";
+import Documentation from "./pages/Documentation";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -45,6 +46,8 @@ function Router() {
       <Route path="/ninjatraderpartner" component={NinjaTraderPartner} />
       <Route path="/ninjatrader-guide" component={NinjaTraderGuide} />
       <Route path="/guide" component={NinjaTraderGuide} />
+      <Route path="/docs" component={Documentation} />
+      <Route path="/documentation" component={Documentation} />
       {/* Register removed - users login directly with Tradovate */}
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/accounts" component={Accounts} />

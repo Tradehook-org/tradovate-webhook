@@ -146,9 +146,11 @@ export default function Home() {
                 </Button>
               </Link>
             )}
-            <Button size="lg" variant="outline" className="w-full sm:w-auto">
-              {t('common.viewDocumentation')}
-            </Button>
+            <Link href="/docs">
+              <Button size="lg" variant="outline" className="w-full sm:w-auto">
+                {t('common.viewDocumentation')}
+              </Button>
+            </Link>
           </div>
         </div>
       </section>

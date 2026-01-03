@@ -12,7 +12,14 @@ export default function Footer() {
         <div className="container py-6">
           <div className="flex flex-col items-center gap-4">
             <p className="text-sm text-muted-foreground font-medium">{t('footer.officialPartner')}</p>
-            <div className="flex items-center gap-8">
+            <div className="flex items-center gap-8 flex-wrap justify-center">
+              <a href="https://www.tradingview.com/?aff_id=160052&aff_sub=MTMGBS&source=Tradehook.org" target="_blank" rel="noopener noreferrer">
+                <img 
+                  src="/images/partners/tradingview-logo.svg" 
+                  alt="TradingView - Charting Platform" 
+                  className="h-8 md:h-10 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                />
+              </a>
               <Link href="/ninjatrader">
                 <img 
                   src="/images/partners/NinjaTrader_NTE_BO_RGB-600x100.png" 
@@ -41,7 +48,10 @@ export default function Footer() {
               TradeHook
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap justify-center">
+            <a href="https://www.tradingview.com/?aff_id=160052&aff_sub=MTMGBS&source=Tradehook.org" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              TradingView
+            </a>
             <Link href="/ninjatrader" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
               {t('footer.ninjaTraderPartner')}
             </Link>
