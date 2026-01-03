@@ -3,11 +3,13 @@
  * 
  * Handles incoming TradingView alerts and queues them for NinjaTrader execution.
  * This is the entry point for signals that will be routed to NinjaTrader.
+ * 
+ * PAYWALL: Requires active subscription to accept signals.
  */
 
 import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { getDb } from '../db';
+import { getDb, hasActiveSubscription } from '../db';
 import { 
   ninjatraderSignals, 
   ninjatraderBrokers, 
@@ -72,6 +74,32 @@ router.post('/webhook/:token', async (req: Request, res: Response) => {
     if (!broker.isActive) {
       console.log(`[NinjaTrader Webhook] Broker is inactive: ${broker.id}`);
       return res.status(403).json({ error: 'NinjaTrader broker is disabled' });
+    }
+
+    // =========================================================================
+    // 2.5 PAYWALL CHECK: Verify user has active subscription
+    // =========================================================================
+    const hasSubscription = await hasActiveSubscription(webhook.userId);
+    if (!hasSubscription) {
+      console.log(`[NinjaTrader Webhook] User ${webhook.userId} does not have active subscription`);
+      
+      await db.insert(auditLogs).values({
+        userId: webhook.userId,
+        eventType: 'webhook_blocked',
+        description: `NinjaTrader webhook blocked: subscription required`,
+        metadata: JSON.stringify({
+          webhookId: webhook.id,
+          brokerId: broker.id,
+          reason: 'subscription_required',
+        }),
+        ipAddress: sourceIp,
+      });
+      
+      return res.status(402).json({ 
+        error: 'Payment Required',
+        message: 'Active subscription required to receive trading signals. Please subscribe at /subscription',
+        code: 'SUBSCRIPTION_REQUIRED'
+      });
     }
 
     // 3. Parse the TradingView alert

@@ -7,11 +7,12 @@
  * 3. Async expiration cleanup (non-blocking)
  * 4. Connection reuse through middleware
  * 5. Lightweight health check endpoint
+ * 6. Subscription validation (PAYWALL)
  */
 
 import { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { getDb } from '../db';
+import { getDb, hasActiveSubscription } from '../db';
 import { 
   ninjatraderSignals, 
   ninjatraderBrokers, 
@@ -120,8 +121,23 @@ async function authenticateApiKey(req: Request, res: Response, next: Function) {
       return res.status(401).json({ error: 'Invalid API key' });
     }
     
+    const broker = brokers[0];
+    
+    // =========================================================================
+    // PAYWALL CHECK: Verify user has active subscription
+    // =========================================================================
+    const hasSubscription = await hasActiveSubscription(broker.userId);
+    if (!hasSubscription) {
+      console.log(`[NinjaTrader] User ${broker.userId} does not have active subscription`);
+      return res.status(402).json({ 
+        error: 'Payment Required',
+        message: 'Active subscription required for NinjaTrader integration. Please subscribe at /subscription',
+        code: 'SUBSCRIPTION_REQUIRED'
+      });
+    }
+    
     // Attach broker and db to request for reuse
-    (req as any).broker = brokers[0];
+    (req as any).broker = broker;
     (req as any).db = db;
     next();
   } catch (error: any) {
