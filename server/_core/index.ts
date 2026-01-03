@@ -10,6 +10,7 @@ import { registerTradovateAuthRoutes } from "./tradovateAuth";
 import { handleWebhook, webhookHealthCheck } from "../webhook/handler";
 import { healthCheckHandler, livenessHandler, readinessHandler } from "./healthCheck";
 import { requestLogger, errorLogger } from "./requestLogger";
+import { initErrorTracking } from "./errorTracking";
 import { handleStripeWebhook } from "../stripeWebhookHandler";
 import ninjatraderApiRoutes from "../routes/ninjatrader";
 import ninjatraderWebhookRoutes from "../routes/ninjatraderWebhook";
@@ -17,6 +18,9 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import rateLimit from "express-rate-limit";
+
+// Initialize error tracking at startup
+initErrorTracking();
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
