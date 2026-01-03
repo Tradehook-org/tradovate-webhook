@@ -37,6 +37,7 @@ import {
 
 export default function Subscription() {
   const { t } = useTranslation();
+  const [, navigate] = useLocation();
 
   const searchString = useSearch();
   const searchParams = new URLSearchParams(searchString);
@@ -156,8 +157,6 @@ export default function Subscription() {
       </div>
     );
   }
-
-  const [, navigate] = useLocation();
 
   return (
     <div className="container max-w-6xl mx-auto py-8 px-4">
