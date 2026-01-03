@@ -6,6 +6,7 @@
  */
 
 import axios, { AxiosInstance } from 'axios';
+import { tradovateCircuitBreaker, authCircuitBreaker, CircuitBreakerError } from '../_core/circuitBreaker';
 
 // API Endpoints
 const ENDPOINTS = {
@@ -171,48 +172,51 @@ export class TradovateClient {
    * CID and SEC are provided when generating the API key.
    */
   async authenticate(credentials: TradovateCredentials): Promise<AccessTokenResponse> {
-    try {
-      // Build internal credentials with app info
-      const internalCredentials: InternalCredentials = {
-        name: credentials.name,
-        password: credentials.password,
-        appId: APP_INFO.appId,
-        appVersion: APP_INFO.appVersion,
-        cid: credentials.cid,
-        sec: credentials.sec,
-        deviceId: credentials.deviceId || this.generateDeviceId(),
-      };
+    // Wrap authentication with circuit breaker to prevent cascading failures
+    return authCircuitBreaker.execute(async () => {
+      try {
+        // Build internal credentials with app info
+        const internalCredentials: InternalCredentials = {
+          name: credentials.name,
+          password: credentials.password,
+          appId: APP_INFO.appId,
+          appVersion: APP_INFO.appVersion,
+          cid: credentials.cid,
+          sec: credentials.sec,
+          deviceId: credentials.deviceId || this.generateDeviceId(),
+        };
 
-      const response = await this.client.post<AccessTokenResponse>('/auth/accesstokenrequest', internalCredentials);
-      
-      if (response.data.errorText) {
-        throw new Error(response.data.errorText);
+        const response = await this.client.post<AccessTokenResponse>('/auth/accesstokenrequest', internalCredentials);
+        
+        if (response.data.errorText) {
+          throw new Error(response.data.errorText);
+        }
+
+        // Check for 2FA requirement
+        if (response.data['p-ticket']) {
+          return response.data; // Return with p-ticket for 2FA flow
+        }
+
+        this.accessToken = response.data.accessToken;
+        this.mdAccessToken = response.data.mdAccessToken;
+        this.tokenExpiry = new Date(response.data.expirationTime);
+        this.userId = response.data.userId;
+
+        // Update client with auth header
+        this.client.defaults.headers.common['Authorization'] = `Bearer ${this.accessToken}`;
+
+        return response.data;
+      } catch (error: any) {
+        if (error.response?.data?.errorText) {
+          throw new Error(error.response.data.errorText);
+        }
+        if (error.response?.data?.['p-ticket']) {
+          // 2FA required - return the response for handling
+          return error.response.data;
+        }
+        throw error;
       }
-
-      // Check for 2FA requirement
-      if (response.data['p-ticket']) {
-        return response.data; // Return with p-ticket for 2FA flow
-      }
-
-      this.accessToken = response.data.accessToken;
-      this.mdAccessToken = response.data.mdAccessToken;
-      this.tokenExpiry = new Date(response.data.expirationTime);
-      this.userId = response.data.userId;
-
-      // Update client with auth header
-      this.client.defaults.headers.common['Authorization'] = `Bearer ${this.accessToken}`;
-
-      return response.data;
-    } catch (error: any) {
-      if (error.response?.data?.errorText) {
-        throw new Error(error.response.data.errorText);
-      }
-      if (error.response?.data?.['p-ticket']) {
-        // 2FA required - return the response for handling
-        return error.response.data;
-      }
-      throw error;
-    }
+    });
   }
 
   /**
@@ -314,31 +318,102 @@ export class TradovateClient {
   }
 
   /**
-   * Place an order
+   * Place an order with retry logic for transient failures
+   * @param order - The order to place
+   * @param maxRetries - Maximum number of retry attempts (default: 3)
    */
-  async placeOrder(order: PlaceOrderRequest): Promise<OrderResponse> {
+  async placeOrder(order: PlaceOrderRequest, maxRetries: number = 3): Promise<OrderResponse> {
     this.ensureAuthenticated();
     
-    // Ensure isAutomated is set for API orders
-    const orderWithAutomated = {
-      ...order,
-      isAutomated: true,
-    };
+    // Wrap order placement with circuit breaker
+    return tradovateCircuitBreaker.execute(async () => {
+      // Ensure isAutomated is set for API orders
+      const orderWithAutomated = {
+        ...order,
+        isAutomated: true,
+      };
 
-    try {
-      const response = await this.client.post<OrderResponse>('/order/placeorder', orderWithAutomated);
+      let lastError: Error | null = null;
       
-      if (response.data.errorText) {
-        throw new Error(response.data.errorText);
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          console.log(`[TradovateClient] Placing order (attempt ${attempt}/${maxRetries})...`);
+          
+          const response = await this.client.post<OrderResponse>('/order/placeorder', orderWithAutomated);
+        
+        if (response.data.errorText) {
+          // Check if this is a retryable error
+          const errorText = response.data.errorText.toLowerCase();
+          const isBusinessError = 
+            errorText.includes('insufficient') ||
+            errorText.includes('invalid') ||
+            errorText.includes('rejected') ||
+            errorText.includes('not found') ||
+            errorText.includes('margin') ||
+            errorText.includes('position limit');
+          
+          if (isBusinessError) {
+            // Don't retry business logic errors
+            throw new Error(response.data.errorText);
+          }
+          
+          // Transient error - may be retryable
+          lastError = new Error(response.data.errorText);
+          console.warn(`[TradovateClient] Transient error on attempt ${attempt}: ${response.data.errorText}`);
+        } else {
+          // Success!
+          console.log(`[TradovateClient] Order placed successfully on attempt ${attempt}`);
+          return response.data;
+        }
+      } catch (error: any) {
+        // Check if this is a retryable network/server error
+        const isRetryable = 
+          error.code === 'ECONNRESET' ||
+          error.code === 'ETIMEDOUT' ||
+          error.code === 'ECONNREFUSED' ||
+          error.code === 'ENOTFOUND' ||
+          error.response?.status >= 500 ||
+          error.response?.status === 429; // Rate limited
+        
+        // Check for business logic errors in response
+        if (error.response?.data?.errorText) {
+          const errorText = error.response.data.errorText.toLowerCase();
+          const isBusinessError = 
+            errorText.includes('insufficient') ||
+            errorText.includes('invalid') ||
+            errorText.includes('rejected') ||
+            errorText.includes('not found') ||
+            errorText.includes('margin') ||
+            errorText.includes('position limit');
+          
+          if (isBusinessError) {
+            throw new Error(error.response.data.errorText);
+          }
+        }
+        
+        if (!isRetryable || attempt === maxRetries) {
+          // Not retryable or max retries reached
+          if (error.response?.data?.errorText) {
+            throw new Error(error.response.data.errorText);
+          }
+          throw error;
+        }
+        
+        lastError = error;
+        console.warn(`[TradovateClient] Retryable error on attempt ${attempt}: ${error.message}`);
       }
-
-      return response.data;
-    } catch (error: any) {
-      if (error.response?.data?.errorText) {
-        throw new Error(error.response.data.errorText);
+      
+      // Exponential backoff before retry
+      if (attempt < maxRetries) {
+        const backoffMs = Math.min(Math.pow(2, attempt) * 100, 2000); // Max 2 seconds
+        console.log(`[TradovateClient] Waiting ${backoffMs}ms before retry...`);
+        await new Promise(resolve => setTimeout(resolve, backoffMs));
       }
-      throw error;
     }
+    
+      // All retries exhausted
+      throw lastError || new Error('Max retries exceeded for order placement');
+    });
   }
 
   /**
@@ -407,6 +482,15 @@ export class TradovateClient {
   async getFills(accountId: number): Promise<any[]> {
     this.ensureAuthenticated();
     const response = await this.client.get(`/fill/list?accountId=${accountId}`);
+    return response.data;
+  }
+
+  /**
+   * Get orders for an account
+   */
+  async getOrders(accountId: number): Promise<any[]> {
+    this.ensureAuthenticated();
+    const response = await this.client.get(`/order/list?accountId=${accountId}`);
     return response.data;
   }
 

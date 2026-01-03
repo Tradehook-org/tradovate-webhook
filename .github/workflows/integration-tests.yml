@@ -1,0 +1,250 @@
+name: Integration & Load Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_load_tests:
+        description: 'Run load tests'
+        required: false
+        default: 'false'
+        type: boolean
+
+env:
+  NODE_VERSION: '20'
+  PNPM_VERSION: '9'
+
+jobs:
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      
+      - name: Get pnpm store directory
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+      
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      
+      - name: Run unit tests
+        run: pnpm test
+      
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 7
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: testpass
+          MYSQL_DATABASE: tradovate_test
+        # Use Docker's random port assignment to avoid conflicts
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      
+      - name: Get pnpm store directory
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+      
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      
+      - name: Wait for MySQL to be ready
+        run: |
+          until mysqladmin ping -h 127.0.0.1 -P ${{ job.services.mysql.ports['3306'] }} --silent; do
+            echo "Waiting for MySQL..."
+            sleep 2
+          done
+      
+      - name: Run database migrations
+        env:
+          DATABASE_URL: mysql://root:testpass@127.0.0.1:${{ job.services.mysql.ports['3306'] }}/tradovate_test?clientFoundRows=true
+        run: pnpm db:push
+      
+      - name: Run NinjaTrader integration tests
+        env:
+          DATABASE_URL: mysql://root:testpass@127.0.0.1:${{ job.services.mysql.ports['3306'] }}/tradovate_test?clientFoundRows=true
+          NODE_ENV: test
+        run: pnpm test:integration:ninjatrader
+      
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-test-results
+          path: |
+            test-results/
+            *.log
+          retention-days: 7
+
+  load-tests:
+    name: Load Tests (k6)
+    runs-on: ubuntu-latest
+    needs: integration-tests
+    # Only run on main branch or when manually triggered
+    if: github.ref == 'refs/heads/main' || github.event.inputs.run_load_tests == 'true'
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Install k6
+        run: |
+          sudo mkdir -p /etc/apt/keyrings
+          curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /etc/apt/keyrings/k6-archive-keyring.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install -y k6
+      
+      - name: Verify k6 installation
+        run: k6 version
+      
+      - name: Run load tests against staging
+        env:
+          BASE_URL: ${{ secrets.STAGING_URL }}
+          NINJATRADER_API_KEY: ${{ secrets.NINJATRADER_TEST_API_KEY }}
+          WEBHOOK_TOKEN: ${{ secrets.WEBHOOK_TEST_TOKEN }}
+        run: |
+          k6 run \
+            --out json=k6-results.json \
+            --summary-export=k6-summary.json \
+            tests/load/ninjatrader_latency.js
+      
+      - name: Parse and validate results
+        run: |
+          echo "=== k6 Load Test Results ==="
+          cat k6-summary.json | jq '.'
+          
+          # Extract P95 values
+          POLL_P95=$(cat k6-summary.json | jq -r '.metrics.poll_latency_ms.values["p(95)"] // 0')
+          WEBHOOK_P95=$(cat k6-summary.json | jq -r '.metrics.webhook_latency_ms.values["p(95)"] // 0')
+          
+          echo "Poll Latency P95: ${POLL_P95}ms (threshold: 200ms)"
+          echo "Webhook Latency P95: ${WEBHOOK_P95}ms (threshold: 500ms)"
+          
+          # Validate thresholds
+          if (( $(echo "$POLL_P95 > 200" | bc -l) )); then
+            echo "❌ FAIL: Poll latency P95 exceeds 200ms threshold"
+            exit 1
+          fi
+          
+          if (( $(echo "$WEBHOOK_P95 > 500" | bc -l) )); then
+            echo "❌ FAIL: Webhook latency P95 exceeds 500ms threshold"
+            exit 1
+          fi
+          
+          echo "✅ All latency thresholds passed"
+      
+      - name: Upload k6 results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-load-test-results
+          path: |
+            k6-results.json
+            k6-summary.json
+          retention-days: 30
+      
+      - name: Post results to PR (if applicable)
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const summary = JSON.parse(fs.readFileSync('k6-summary.json', 'utf8'));
+            
+            const pollP95 = summary.metrics?.poll_latency_ms?.values?.['p(95)'] || 'N/A';
+            const webhookP95 = summary.metrics?.webhook_latency_ms?.values?.['p(95)'] || 'N/A';
+            const successRate = summary.metrics?.success_rate?.values?.rate || 'N/A';
+            
+            const body = `## 📊 k6 Load Test Results
+            
+            | Metric | Value | Threshold |
+            |--------|-------|-----------|
+            | Poll Latency (P95) | ${pollP95}ms | < 200ms |
+            | Webhook Latency (P95) | ${webhookP95}ms | < 500ms |
+            | Success Rate | ${(successRate * 100).toFixed(2)}% | > 95% |
+            
+            [View full results](${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID})`;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });
+
+  notify-failure:
+    name: Notify on Failure
+    runs-on: ubuntu-latest
+    needs: [unit-tests, integration-tests, load-tests]
+    if: failure()
+    
+    steps:
+      - name: Send failure notification
+        run: |
+          echo "Tests failed! Consider setting up Slack/Discord webhook notification here."
+          echo "Failed job: ${{ github.job }}"
+          echo "Run URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

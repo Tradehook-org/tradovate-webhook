@@ -12,8 +12,99 @@ import {
   validateIpAddress,
   TradingViewAlert,
 } from './parser';
-import { pqDecrypt, decryptFromStorage } from '../crypto/pqc';
-import { Environment } from '../tradovate/client';
+import { pqDecrypt, pqEncrypt, decryptFromStorage } from '../crypto/pqc';
+import { TradovateClient, Environment } from '../tradovate/client';
+import { notifyTokenRefreshFailed, notifyAccountDisconnected } from '../_core/notificationService';
+
+// Token refresh buffer - refresh if token expires within this time (5 minutes)
+const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000;
+
+/**
+ * Refresh Tradovate access token using stored credentials
+ * @returns New access token or null if refresh failed
+ */
+async function refreshAccessToken(
+  tradovateAccount: any,
+  encryptionKey: any,
+  privateKey: string
+): Promise<{ accessToken: string; expiresAt: Date } | null> {
+  try {
+    console.log(`[Webhook] Refreshing access token for account ${tradovateAccount.id}...`);
+    
+    // Decrypt stored credentials
+    const username = pqDecrypt(JSON.parse(tradovateAccount.encryptedUsername!), privateKey);
+    const password = pqDecrypt(JSON.parse(tradovateAccount.encryptedPassword!), privateKey);
+    const cid = parseInt(pqDecrypt(JSON.parse(tradovateAccount.encryptedCid!), privateKey));
+    const sec = pqDecrypt(JSON.parse(tradovateAccount.encryptedSec!), privateKey);
+    
+    // Create client and authenticate
+    const client = new TradovateClient(tradovateAccount.environment as Environment);
+    const authResponse = await client.authenticate({
+      name: username,
+      password,
+      cid,
+      sec,
+    });
+    
+    // Check for 2FA requirement
+    if (authResponse['p-ticket']) {
+      console.error(`[Webhook] Token refresh requires 2FA - cannot auto-refresh`);
+      
+      // Notify user that they need to re-authenticate
+      await notifyTokenRefreshFailed(
+        tradovateAccount.userId,
+        tradovateAccount.accountName || `Account ${tradovateAccount.id}`,
+        'Two-factor authentication is required. Please disable 2FA for API access or reconnect your account.'
+      );
+      
+      return null;
+    }
+    
+    const newAccessToken = authResponse.accessToken;
+    const newExpiresAt = new Date(authResponse.expirationTime);
+    
+    // Encrypt and store new token
+    const encryptedAccessToken = pqEncrypt(newAccessToken, encryptionKey.publicKey!);
+    const encryptedMdAccessToken = authResponse.mdAccessToken 
+      ? pqEncrypt(authResponse.mdAccessToken, encryptionKey.publicKey!)
+      : null;
+    
+    await db.updateTradovateAccountTokens(
+      tradovateAccount.id,
+      JSON.stringify(encryptedAccessToken),
+      encryptedMdAccessToken ? JSON.stringify(encryptedMdAccessToken) : null,
+      newExpiresAt
+    );
+    
+    console.log(`[Webhook] Token refreshed successfully, expires at ${newExpiresAt.toISOString()}`);
+    
+    return {
+      accessToken: newAccessToken,
+      expiresAt: newExpiresAt,
+    };
+  } catch (error: any) {
+    console.error(`[Webhook] Failed to refresh token:`, error.message);
+    
+    // Notify user of the failure
+    await notifyTokenRefreshFailed(
+      tradovateAccount.userId,
+      tradovateAccount.accountName || `Account ${tradovateAccount.id}`,
+      `Authentication failed: ${error.message}`
+    );
+    
+    return null;
+  }
+}
+
+/**
+ * Check if token needs refresh
+ */
+function tokenNeedsRefresh(tokenExpiresAt: Date | null): boolean {
+  if (!tokenExpiresAt) return true;
+  const now = new Date();
+  const expiresAt = new Date(tokenExpiresAt);
+  return now.getTime() >= expiresAt.getTime() - TOKEN_REFRESH_BUFFER_MS;
+}
 
 /**
  * Main webhook handler
@@ -38,6 +129,29 @@ export async function handleWebhook(req: Request, res: Response) {
     if (!webhook.isActive) {
       console.log(`[Webhook] Webhook is inactive: ${webhook.id}`);
       return res.status(403).json({ error: 'Webhook is disabled' });
+    }
+
+    // 1.5. Check subscription status - CRITICAL PAYWALL CHECK
+    const hasSubscription = await db.hasActiveSubscription(webhook.userId);
+    if (!hasSubscription) {
+      console.log(`[Webhook] User ${webhook.userId} does not have active subscription`);
+      
+      await db.createTradeExecution({
+        webhookId: webhook.id,
+        userId: webhook.userId,
+        tradovateAccountId: webhook.tradovateAccountId,
+        rawPayload: JSON.stringify(req.body),
+        executionStatus: 'error',
+        errorMessage: 'Active subscription required to execute trades',
+        sourceIp,
+      });
+      
+      await db.incrementWebhookStats(webhook.id, false);
+      
+      return res.status(402).json({ 
+        error: 'Payment Required', 
+        message: 'Active subscription required to execute trades. Please subscribe at /subscription' 
+      });
     }
 
     // 2. Check IP whitelist if required
@@ -156,8 +270,10 @@ export async function handleWebhook(req: Request, res: Response) {
       return res.status(403).json({ error: 'Tradovate account is disabled' });
     }
 
-    // 5. Decrypt access token
+    // 5. Get encryption key and decrypt credentials
     let accessToken: string;
+    let tokenExpiresAt: Date;
+    
     try {
       const encryptionKey = await db.getEncryptionKeyById(tradovateAccount.encryptionKeyId!);
       if (!encryptionKey) {
@@ -168,7 +284,27 @@ export async function handleWebhook(req: Request, res: Response) {
         encryptionKey.encryptedPrivateKey!, 
         process.env.JWT_SECRET || 'default-key'
       );
-      accessToken = pqDecrypt(JSON.parse(tradovateAccount.encryptedAccessToken!), privateKey);
+      
+      // Check if token needs refresh
+      if (tokenNeedsRefresh(tradovateAccount.tokenExpiresAt)) {
+        console.log(`[Webhook] Token expired or expiring soon, attempting refresh...`);
+        
+        const refreshResult = await refreshAccessToken(tradovateAccount, encryptionKey, privateKey);
+        
+        if (refreshResult) {
+          accessToken = refreshResult.accessToken;
+          tokenExpiresAt = refreshResult.expiresAt;
+        } else {
+          // Try to use existing token anyway - it might still work for a short time
+          console.log(`[Webhook] Token refresh failed, attempting with existing token...`);
+          accessToken = pqDecrypt(JSON.parse(tradovateAccount.encryptedAccessToken!), privateKey);
+          tokenExpiresAt = tradovateAccount.tokenExpiresAt!;
+        }
+      } else {
+        // Token is still valid, use it
+        accessToken = pqDecrypt(JSON.parse(tradovateAccount.encryptedAccessToken!), privateKey);
+        tokenExpiresAt = tradovateAccount.tokenExpiresAt!;
+      }
     } catch (decryptError: any) {
       console.log(`[Webhook] Failed to decrypt credentials:`, decryptError.message);
       
@@ -237,7 +373,7 @@ export async function handleWebhook(req: Request, res: Response) {
         accountSpec: tradovateAccount.accountSpec!,
         environment: tradovateAccount.environment as Environment,
         accessToken,
-        tokenExpiresAt: tradovateAccount.tokenExpiresAt!,
+        tokenExpiresAt: tokenExpiresAt!,
       }
     );
 
