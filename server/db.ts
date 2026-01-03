@@ -191,6 +191,31 @@ export async function hasAcceptedTos(userId: number): Promise<boolean> {
   return result.length > 0 && result[0].tosAcceptedAt !== null;
 }
 
+export async function updateUserPersonalEmail(userId: number, email: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(users)
+    .set({ 
+      personalEmail: email,
+      personalEmailVerified: true, // Auto-verify for now, can add email verification later
+      personalEmailVerifiedAt: new Date()
+    })
+    .where(eq(users.id, userId));
+}
+
+export async function getUserPersonalEmail(userId: number): Promise<string | null> {
+  const db = await getDb();
+  if (!db) return null;
+
+  const result = await db.select({ personalEmail: users.personalEmail })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  
+  return result.length > 0 ? result[0].personalEmail : null;
+}
+
 // ==================== Tradovate Account Operations ====================
 
 export async function createTradovateAccount(account: InsertTradovateAccount): Promise<number> {

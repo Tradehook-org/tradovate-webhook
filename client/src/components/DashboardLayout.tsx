@@ -33,7 +33,8 @@ import {
   BarChart3,
   Calculator,
   Calendar,
-  CreditCard
+  CreditCard,
+  User
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -51,6 +52,7 @@ const menuItems = [
   { icon: Calendar, label: "Economic Calendar", path: "/calendar" },
   { icon: Shield, label: "Security", path: "/security" },
   { icon: History, label: "Trade History", path: "/history" },
+  { icon: User, label: "Profile", path: "/profile" },
   { icon: CreditCard, label: "Subscription", path: "/subscription" },
 ];
 

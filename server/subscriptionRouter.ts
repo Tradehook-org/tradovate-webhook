@@ -65,8 +65,24 @@ export const subscriptionRouter = router({
   // Create checkout session
   createCheckout: protectedProcedure.mutation(async ({ ctx }) => {
     const user = ctx.user;
-    if (!user.email) {
-      throw new TRPCError({ code: 'BAD_REQUEST', message: 'User email not found' });
+    
+    // Get the user's personal email - REQUIRED for checkout
+    const personalEmail = await db.getUserPersonalEmail(user.id);
+    
+    // Check if user has a personal email set
+    if (!personalEmail) {
+      throw new TRPCError({ 
+        code: 'BAD_REQUEST', 
+        message: 'Please add a personal email address in your Profile before subscribing. Tradovate account emails cannot receive billing communications.' 
+      });
+    }
+
+    // Validate it's not a Tradovate email
+    if (personalEmail.toLowerCase().includes('@tradovate')) {
+      throw new TRPCError({ 
+        code: 'BAD_REQUEST', 
+        message: 'Please use a personal email address, not your Tradovate account email.' 
+      });
     }
 
     // Check if already subscribed
@@ -103,7 +119,8 @@ export const subscriptionRouter = router({
       if (existingSubscription?.stripeCustomerId) {
         sessionParams.customer = existingSubscription.stripeCustomerId;
       } else {
-        sessionParams.customer_email = user.email;
+        // Use personal email for Stripe customer, NOT Tradovate email
+        sessionParams.customer_email = personalEmail;
       }
 
       const session = await getStripe().checkout.sessions.create(sessionParams);

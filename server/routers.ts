@@ -742,6 +742,47 @@ const tradeRouter = router({
   }),
 });
 
+// ==================== User Router ====================
+const userRouter = router({
+  // Get current user profile
+  me: protectedProcedure.query(async ({ ctx }) => {
+    const user = await db.getUserById(ctx.user.id);
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+    }
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      personalEmail: user.personalEmail,
+      personalEmailVerified: user.personalEmailVerified,
+      tradovateUserId: user.tradovateUserId,
+      role: user.role,
+      isLifetimeWhitelisted: user.isLifetimeWhitelisted,
+    };
+  }),
+
+  // Update personal email
+  updatePersonalEmail: protectedProcedure
+    .input(z.object({
+      email: z.string().email('Please enter a valid email address'),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      // Validate email is not a Tradovate email
+      if (input.email.toLowerCase().includes('@tradovate')) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Please use a personal email address, not your Tradovate account email.',
+        });
+      }
+
+      // Update the user's personal email
+      await db.updateUserPersonalEmail(ctx.user.id, input.email);
+
+      return { success: true, email: input.email };
+    }),
+});
+
 // ==================== Main App Router ====================
 export const appRouter = router({
   system: systemRouter,
@@ -753,6 +794,7 @@ export const appRouter = router({
       return { success: true } as const;
     }),
   }),
+  user: userRouter,
   tradovate: tradovateRouter,
   webhook: webhookRouter,
   security: securityRouter,

@@ -28,6 +28,7 @@ import KinetickPartner from "./pages/KinetickPartner";
 import Blog from "./pages/Blog";
 import BlogArticle from "./pages/BlogArticle";
 import AdminHub from "./pages/AdminHub";
+import Profile from "./pages/Profile";
 // Register page removed - users login directly with Tradovate credentials
 
 function Router() {
@@ -58,6 +59,8 @@ function Router() {
       <Route path="/economic-calendar" component={EconomicCalendar} />
       <Route path="/subscription" component={Subscription} />
       <Route path="/billing" component={Subscription} />
+      <Route path="/profile" component={Profile} />
+      <Route path="/settings" component={Profile} />
       <Route path="/ninjatrader-accounts" component={NinjaTraderAccounts} />
       <Route path="/nt-accounts" component={NinjaTraderAccounts} />
       <Route path="/tradingview" component={TradingViewPartner} />

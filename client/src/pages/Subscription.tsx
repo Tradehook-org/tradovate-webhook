@@ -22,6 +22,8 @@ import {
   Receipt,
   RefreshCw,
   ArrowLeft,
+  Mail,
+  User,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -48,6 +50,11 @@ export default function Subscription() {
     trpc.subscription.status.useQuery();
   const { data: invoicesData, isLoading: invoicesLoading } = 
     trpc.subscription.invoices.useQuery();
+  const { data: userProfile } = trpc.user.me.useQuery();
+
+  // Check if user has a valid personal email (not Tradovate email)
+  const hasValidPersonalEmail = userProfile?.personalEmail && 
+    !userProfile.personalEmail.toLowerCase().includes('@tradovate');
 
   // tRPC mutations
   const createCheckout = trpc.subscription.createCheckout.useMutation();
@@ -71,6 +78,15 @@ export default function Subscription() {
   }, [searchString, refetchStatus]);
 
   const handleSubscribe = async () => {
+    // Check if user has personal email before allowing subscription
+    if (!hasValidPersonalEmail) {
+      toast.error("Personal Email Required", {
+        description: "Please add a personal email in your Profile before subscribing. Tradovate emails cannot receive billing communications.",
+      });
+      navigate("/profile");
+      return;
+    }
+
     setIsLoading(true);
     try {
       const result = await createCheckout.mutateAsync();
@@ -174,6 +190,31 @@ export default function Subscription() {
         <h1 className="text-3xl font-bold text-white mb-2">Subscription</h1>
         <p className="text-gray-400">Manage your TradeHook Pro subscription</p>
       </div>
+
+      {/* Personal Email Warning Banner */}
+      {!hasValidPersonalEmail && !isActive && (
+        <div className="mb-6 bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
+          <div className="flex items-start gap-3">
+            <Mail className="h-5 w-5 text-amber-500 flex-shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="text-amber-400 font-medium">Personal Email Required</p>
+              <p className="text-gray-400 text-sm mt-1">
+                Before subscribing, please add a personal email address in your Profile. 
+                Tradovate account emails (like {userProfile?.email}) cannot receive billing communications or receipts.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("/profile")}
+                className="mt-3 border-amber-500/50 text-amber-400 hover:bg-amber-500/20"
+              >
+                <User className="h-4 w-4 mr-2" />
+                Go to Profile
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Main Subscription Card */}
