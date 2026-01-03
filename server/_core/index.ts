@@ -14,6 +14,7 @@ import { initErrorTracking } from "./errorTracking";
 import { handleStripeWebhook } from "../stripeWebhookHandler";
 import ninjatraderApiRoutes from "../routes/ninjatrader";
 import ninjatraderWebhookRoutes from "../routes/ninjatraderWebhook";
+import setupRouter from "../setupRouter";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -229,6 +230,9 @@ async function startServer() {
   app.use("/api/ninjatrader/webhook", ninjatraderWebhookLimiter);
   app.use("/api/ninjatrader", ninjatraderApiRoutes);
   app.use("/api/ninjatrader", ninjatraderWebhookRoutes);
+  
+  // Setup routes (for initial admin/whitelist configuration)
+  app.use(setupRouter);
   
   // tRPC API
   app.use(
