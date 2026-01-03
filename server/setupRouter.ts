@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { getDb } from './db';
 import { users } from '../drizzle/schema';
 import { eq, or, sql } from 'drizzle-orm';
-import { logInfo, logError } from './_core/logger';
+import { logger } from './_core/logger';
 
 const router = Router();
 
@@ -65,7 +65,7 @@ router.post('/api/setup/initialize', async (req: Request, res: Response) => {
       whitelistedReason: users.whitelistedReason
     }).from(users).where(eq(users.isLifetimeWhitelisted, true));
     
-    logInfo('Setup completed successfully');
+    logger.info('Setup completed successfully');
     
     res.json({
       success: true,
@@ -76,7 +76,7 @@ router.post('/api/setup/initialize', async (req: Request, res: Response) => {
     });
     
   } catch (error) {
-    logError(`Setup error: ${error}`);
+    logger.error(`Setup error: ${error}`);
     res.status(500).json({ error: 'Setup failed', details: String(error) });
   }
 });
