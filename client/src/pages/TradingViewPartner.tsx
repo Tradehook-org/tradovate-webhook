@@ -105,7 +105,7 @@ export default function TradingViewPartner() {
         <div className="container">
           <div className="flex flex-col md:flex-row items-center justify-center gap-6">
             <img 
-              src="/images/partners/tradingview-logo.svg" 
+              src="/images/partners/tradingview-logo.png" 
               alt="TradingView" 
               className="h-12 md:h-16 object-contain"
             />

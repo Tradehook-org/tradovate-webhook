@@ -15,7 +15,7 @@ export default function Footer() {
             <div className="flex items-center gap-8 flex-wrap justify-center">
               <a href="https://www.tradingview.com/?aff_id=160052&aff_sub=MTMGBS&source=Tradehook.org" target="_blank" rel="noopener noreferrer">
                 <img 
-                  src="/images/partners/tradingview-logo.svg" 
+                  src="/images/partners/tradingview-logo.png" 
                   alt="TradingView - Charting Platform" 
                   className="h-8 md:h-10 object-contain cursor-pointer hover:opacity-80 transition-opacity"
                 />
