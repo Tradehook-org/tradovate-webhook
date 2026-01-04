@@ -27,6 +27,15 @@ export const users = mysqlTable("users", {
   // Terms of Service acceptance
   tosAcceptedAt: timestamp("tosAcceptedAt"),
   tosVersion: varchar("tosVersion", { length: 20 }),
+  
+  // Personal email (separate from auto-generated Tradovate email)
+  personalEmail: varchar("personalEmail", { length: 320 }),
+  personalEmailVerified: boolean("personalEmailVerified").default(false),
+  personalEmailVerifiedAt: timestamp("personalEmailVerifiedAt"),
+  
+  // Lifetime whitelist for free access
+  isLifetimeWhitelisted: boolean("isLifetimeWhitelisted").default(false),
+  tradovateUserId: varchar("tradovateUserId", { length: 64 }),
 });
 
 export type User = typeof users.$inferSelect;
