@@ -203,7 +203,7 @@ export const tradeExecutions = mysqlTable("trade_executions", {
   filledPrice: text("filledPrice"),
   
   // Execution metadata
-  executionStatus: mysqlEnum("executionStatus", ["pending", "sent", "filled", "rejected", "error"]).default("pending"),
+  executionStatus: mysqlEnum("executionStatus", ["pending", "sent", "filled", "rejected", "error", "blocked"]).default("pending"),
   errorMessage: text("errorMessage"),
   
   // Security info
