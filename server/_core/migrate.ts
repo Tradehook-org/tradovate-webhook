@@ -286,6 +286,21 @@ export async function runMigrations() {
     `);
     console.log("[Migration] risk_settings table ready");
 
+    // Add unique constraint to tradovateAccountId if it doesn't exist
+    try {
+      await db.execute(sql\`
+        ALTER TABLE risk_settings 
+        ADD UNIQUE KEY unique_account (tradovateAccountId)
+      \`);
+      console.log("[Migration] Added unique constraint to risk_settings.tradovateAccountId");
+    } catch (e: any) {
+      // Ignore error if constraint already exists (error code 1061)
+      if (e.code !== 'ER_DUP_KEYNAME' && !e.message?.includes('Duplicate key name')) {
+        console.log("[Migration] unique_account constraint already exists or failed:", e.message);
+      }
+    }
+
+
     // Create daily_performance table
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS daily_performance (
