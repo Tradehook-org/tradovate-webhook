@@ -288,10 +288,10 @@ export async function runMigrations() {
 
     // Add unique constraint to tradovateAccountId if it doesn't exist
     try {
-      await db.execute(sql\`
+      await db.execute(sql`
         ALTER TABLE risk_settings 
         ADD UNIQUE KEY unique_account (tradovateAccountId)
-      \`);
+      `);
       console.log("[Migration] Added unique constraint to risk_settings.tradovateAccountId");
     } catch (e: any) {
       // Ignore error if constraint already exists (error code 1061)
