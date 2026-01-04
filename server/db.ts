@@ -708,15 +708,15 @@ export async function upsertRiskSettings(settings: InsertRiskSettings): Promise<
   try {
     await db.execute(
     `INSERT INTO risk_settings (userId, tradovateAccountId, dailyLossLimit, maxDrawdown, maxPositionSize, killSwitchActive, killSwitchReason, killSwitchActivatedAt, peakBalance)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) AS new_row
      ON DUPLICATE KEY UPDATE
-       dailyLossLimit = COALESCE(VALUES(dailyLossLimit), dailyLossLimit),
-       maxDrawdown = COALESCE(VALUES(maxDrawdown), maxDrawdown),
-       maxPositionSize = COALESCE(VALUES(maxPositionSize), maxPositionSize),
-       killSwitchActive = VALUES(killSwitchActive),
-       killSwitchReason = VALUES(killSwitchReason),
-       killSwitchActivatedAt = VALUES(killSwitchActivatedAt),
-       peakBalance = COALESCE(VALUES(peakBalance), peakBalance),
+       dailyLossLimit = COALESCE(new_row.dailyLossLimit, dailyLossLimit),
+       maxDrawdown = COALESCE(new_row.maxDrawdown, maxDrawdown),
+       maxPositionSize = COALESCE(new_row.maxPositionSize, maxPositionSize),
+       killSwitchActive = new_row.killSwitchActive,
+       killSwitchReason = new_row.killSwitchReason,
+       killSwitchActivatedAt = new_row.killSwitchActivatedAt,
+       peakBalance = COALESCE(new_row.peakBalance, peakBalance),
        updatedAt = CURRENT_TIMESTAMP`,
     [
       settings.userId,
@@ -732,7 +732,7 @@ export async function upsertRiskSettings(settings: InsertRiskSettings): Promise<
     );
   } catch (error: any) {
     console.error("[DB] upsertRiskSettings failed:", error.message, error.code, error.sqlMessage);
-    throw new Error(`Failed query: INSERT INTO risk_settings (userId, tradovateAccountId, dailyLossLimit, maxDrawdown, maxPositionSize, killSwitchActive, killSwitchReason, killSwitchActivatedAt, peakBalance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE dailyLossLimit = COALESCE(VALUES(dailyLossLimit), dailyLossLimit), maxDrawdown = COALESCE(VALUES(maxDrawdown), maxDrawdown), maxPositionSize = COALESCE(VALUES(maxPositionSize), maxPositionSize), killSwitchActive = VALUES(killSwitchActive), killSwitchReason = VALUES(killSwitchReason), killSwitchActivatedAt = VALUES(killSwitchActivatedAt), peakBalance = COALESCE(VALUES(peakBalance), peakBalance), updatedAt = CURRENT_TIMESTAMP params: ${JSON.stringify([settings.userId, settings.tradovateAccountId, settings.dailyLossLimit, settings.maxDrawdown, settings.maxPositionSize, settings.killSwitchActive, settings.killSwitchReason, settings.killSwitchActivatedAt, settings.peakBalance])} MySQL Error: ${error.sqlMessage || error.message}`);
+    throw error;
   }
 }
 
