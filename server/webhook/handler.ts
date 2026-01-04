@@ -12,6 +12,7 @@ import {
   validateIpAddress,
   TradingViewAlert,
 } from './parser';
+import { checkRiskLimits } from './riskCheck';
 import { pqDecrypt, pqEncrypt, decryptFromStorage } from '../crypto/pqc';
 import { TradovateClient, Environment } from '../tradovate/client';
 import { notifyTokenRefreshFailed, notifyAccountDisconnected } from '../_core/notificationService';
@@ -269,6 +270,34 @@ export async function handleWebhook(req: Request, res: Response) {
       
       return res.status(403).json({ error: 'Tradovate account is disabled' });
     }
+
+    // 4.5. CHECK RISK LIMITS AND KILL SWITCH - CRITICAL SAFETY GATE
+    const riskCheck = await checkRiskLimits(
+      tradovateAccount.id,
+      webhook.userId,
+      webhook.id,
+      JSON.stringify(req.body),
+      {
+        ticker: alert.ticker,
+        action: alert.action,
+        quantity: typeof alert.quantity === 'number' ? alert.quantity : parseInt(String(alert.quantity)),
+        price: alert.price,
+        time: alert.time,
+        sentiment: alert.sentiment,
+      },
+      sourceIp
+    );
+
+    if (!riskCheck.allowed) {
+      console.log(`[Webhook] Trade BLOCKED by risk check: ${riskCheck.reason}`);
+      
+      return res.status(403).json({
+        error: 'Risk limit exceeded',
+        reason: riskCheck.reason,
+        killSwitchActive: riskCheck.riskSettings?.killSwitchActive || false,
+      });
+    }
+
 
     // 5. Get encryption key and decrypt credentials
     let accessToken: string;
