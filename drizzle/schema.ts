@@ -27,31 +27,6 @@ export const users = mysqlTable("users", {
   // Terms of Service acceptance
   tosAcceptedAt: timestamp("tosAcceptedAt"),
   tosVersion: varchar("tosVersion", { length: 20 }),
-  
-  // Personal email (separate from OAuth email for communications)
-  personalEmail: varchar("personalEmail", { length: 320 }),
-  personalEmailVerified: boolean("personalEmailVerified").default(false),
-  personalEmailVerifiedAt: timestamp("personalEmailVerifiedAt"),
-  
-  // Email preferences
-  emailPreferences: json("emailPreferences").$type<{
-    subscriptionReminders: boolean;
-    renewalNotices: boolean;
-    marketingEmails: boolean;
-    systemAlerts: boolean;
-    tradeNotifications: boolean;
-  }>().default({
-    subscriptionReminders: true,
-    renewalNotices: true,
-    marketingEmails: false,
-    systemAlerts: true,
-    tradeNotifications: true
-  }),
-  
-  // Lifetime whitelist (free access forever)
-  isLifetimeWhitelisted: boolean("isLifetimeWhitelisted").default(false),
-  whitelistedAt: timestamp("whitelistedAt"),
-  whitelistedReason: varchar("whitelistedReason", { length: 255 }),
 });
 
 export type User = typeof users.$inferSelect;
@@ -287,7 +262,8 @@ export const auditLogs = mysqlTable("audit_logs", {
     "webhook_created", "webhook_deleted", "webhook_executed",
     "ip_whitelisted", "ip_removed",
     "trade_placed", "trade_failed",
-    "key_rotated", "settings_changed"
+    "key_rotated", "settings_changed",
+    "risk_settings_updated", "kill_switch_activated", "kill_switch_deactivated"
   ]).notNull(),
   
   description: text("description"),
@@ -571,3 +547,396 @@ export const ninjatraderWebhooks = mysqlTable("ninjatrader_webhooks", {
 
 export type NinjatraderWebhook = typeof ninjatraderWebhooks.$inferSelect;
 export type InsertNinjatraderWebhook = typeof ninjatraderWebhooks.$inferInsert;
+
+
+// ==================== AI Trading Journal Tables ====================
+
+/**
+ * Trade fills from Tradovate
+ * Captures actual execution details from the broker
+ */
+export const tradeFills = mysqlTable("trade_fills", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tradovateAccountId: int("tradovateAccountId").notNull(),
+  tradeExecutionId: int("tradeExecutionId"), // Links to webhook-triggered trade (if applicable)
+  
+  // Tradovate identifiers
+  tradovateFillId: bigint("tradovateFillId", { mode: "number" }).unique(),
+  tradovateOrderId: bigint("tradovateOrderId", { mode: "number" }),
+  tradovateContractId: int("tradovateContractId"),
+  
+  // Fill details
+  symbol: varchar("symbol", { length: 32 }).notNull(),
+  action: mysqlEnum("action", ["buy", "sell"]).notNull(),
+  quantity: int("quantity").notNull(),
+  price: varchar("price", { length: 32 }).notNull(), // Decimal as string for precision
+  
+  // Fee information
+  commission: varchar("commission", { length: 32 }),
+  
+  // Timestamps from Tradovate
+  fillTime: timestamp("fillTime").notNull(),
+  
+  // Sync metadata
+  syncSource: mysqlEnum("syncSource", ["websocket", "rest_poll", "manual"]).default("websocket"),
+  syncedAt: timestamp("syncedAt").defaultNow().notNull(),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const tradeFillsIndexes = {
+  userIdx: index("fills_user_idx").on(tradeFills.userId),
+  accountIdx: index("fills_account_idx").on(tradeFills.tradovateAccountId),
+  orderIdx: index("fills_order_idx").on(tradeFills.tradovateOrderId),
+  symbolIdx: index("fills_symbol_idx").on(tradeFills.symbol),
+  fillTimeIdx: index("fills_time_idx").on(tradeFills.fillTime),
+};
+
+export type TradeFill = typeof tradeFills.$inferSelect;
+export type InsertTradeFill = typeof tradeFills.$inferInsert;
+
+/**
+ * Position history - tracks complete position lifecycle
+ * Each record represents a round-trip trade (entry + exit)
+ */
+export const positionHistory = mysqlTable("position_history", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tradovateAccountId: int("tradovateAccountId").notNull(),
+  
+  // Position identification
+  symbol: varchar("symbol", { length: 32 }).notNull(),
+  direction: mysqlEnum("direction", ["long", "short"]).notNull(),
+  
+  // Entry details
+  entryFillIds: json("entryFillIds"), // Array of fill IDs that opened position
+  entryPrice: varchar("entryPrice", { length: 32 }).notNull(), // Average entry price
+  entryTime: timestamp("entryTime").notNull(),
+  entryQuantity: int("entryQuantity").notNull(),
+  
+  // Exit details (null if position still open)
+  exitFillIds: json("exitFillIds"), // Array of fill IDs that closed position
+  exitPrice: varchar("exitPrice", { length: 32 }),
+  exitTime: timestamp("exitTime"),
+  exitQuantity: int("exitQuantity"),
+  
+  // Current position state (for open positions)
+  currentQuantity: int("currentQuantity").notNull(),
+  
+  // P&L calculations
+  realizedPnl: varchar("realizedPnl", { length: 32 }), // In dollars
+  realizedPnlTicks: int("realizedPnlTicks"), // In ticks for futures
+  realizedPnlPercent: varchar("realizedPnlPercent", { length: 16 }),
+  
+  // Unrealized P&L (for open positions, updated periodically)
+  unrealizedPnl: varchar("unrealizedPnl", { length: 32 }),
+  lastMarkPrice: varchar("lastMarkPrice", { length: 32 }),
+  lastMarkTime: timestamp("lastMarkTime"),
+  
+  // Duration
+  holdDurationSeconds: int("holdDurationSeconds"),
+  
+  // Trade metrics
+  maxFavorableExcursion: varchar("maxFavorableExcursion", { length: 32 }), // MFE
+  maxAdverseExcursion: varchar("maxAdverseExcursion", { length: 32 }), // MAE
+  
+  // Commission totals
+  totalCommission: varchar("totalCommission", { length: 32 }),
+  
+  // Status
+  status: mysqlEnum("status", ["open", "closed", "partial"]).default("open").notNull(),
+  
+  // Strategy reference
+  webhookId: int("webhookId"), // If opened via webhook
+  strategyName: varchar("strategyName", { length: 128 }),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const positionHistoryIndexes = {
+  userIdx: index("positions_user_idx").on(positionHistory.userId),
+  accountIdx: index("positions_account_idx").on(positionHistory.tradovateAccountId),
+  symbolIdx: index("positions_symbol_idx").on(positionHistory.symbol),
+  statusIdx: index("positions_status_idx").on(positionHistory.status),
+  entryTimeIdx: index("positions_entry_time_idx").on(positionHistory.entryTime),
+};
+
+export type PositionHistory = typeof positionHistory.$inferSelect;
+export type InsertPositionHistory = typeof positionHistory.$inferInsert;
+
+/**
+ * Journal entries - AI-generated and user-annotated trade analysis
+ */
+export const journalEntries = mysqlTable("journal_entries", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  positionHistoryId: int("positionHistoryId").notNull(), // Links to closed position
+  tradovateAccountId: int("tradovateAccountId").notNull(),
+  
+  // Trade context (denormalized for query performance)
+  symbol: varchar("symbol", { length: 32 }).notNull(),
+  direction: mysqlEnum("direction", ["long", "short"]).notNull(),
+  entryTime: timestamp("entryTime").notNull(),
+  exitTime: timestamp("exitTime"),
+  entryPrice: varchar("entryPrice", { length: 32 }),
+  exitPrice: varchar("exitPrice", { length: 32 }),
+  quantity: int("quantity"),
+  
+  // Performance metrics
+  pnl: varchar("pnl", { length: 32 }),
+  pnlPercent: varchar("pnlPercent", { length: 16 }),
+  holdDuration: int("holdDuration"), // seconds
+  
+  // AI-generated content
+  aiSummary: text("aiSummary"), // Brief 1-2 sentence summary
+  aiAnalysis: text("aiAnalysis"), // Detailed analysis
+  aiPatterns: json("aiPatterns"), // Array of identified patterns
+  aiSuggestions: text("aiSuggestions"), // Improvement suggestions
+  aiSentiment: mysqlEnum("aiSentiment", ["positive", "negative", "neutral"]),
+  aiConfidence: varchar("aiConfidence", { length: 8 }), // 0-100 confidence score
+  aiGeneratedAt: timestamp("aiGeneratedAt"),
+  aiModel: varchar("aiModel", { length: 64 }), // Model used for generation
+  
+  // User content
+  userNotes: text("userNotes"),
+  userRating: int("userRating"), // 1-5 self-rating
+  userTags: json("userTags"), // Array of custom tags
+  userEmotions: json("userEmotions"), // Array of emotional states
+  userLessonsLearned: text("userLessonsLearned"),
+  userMistakes: text("userMistakes"),
+  userWhatWorked: text("userWhatWorked"),
+  
+  // Market context (captured at trade time)
+  marketConditions: json("marketConditions"), // { trend, volatility, volume, etc. }
+  
+  // Attachments
+  chartScreenshotUrl: text("chartScreenshotUrl"),
+  attachments: json("attachments"), // Array of { type, url, description }
+  
+  // Strategy reference
+  webhookId: int("webhookId"),
+  strategyName: varchar("strategyName", { length: 128 }),
+  
+  // Status
+  isReviewed: boolean("isReviewed").default(false).notNull(),
+  isFavorite: boolean("isFavorite").default(false).notNull(),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const journalEntriesIndexes = {
+  userIdx: index("journal_user_idx").on(journalEntries.userId),
+  accountIdx: index("journal_account_idx").on(journalEntries.tradovateAccountId),
+  symbolIdx: index("journal_symbol_idx").on(journalEntries.symbol),
+  entryTimeIdx: index("journal_entry_time_idx").on(journalEntries.entryTime),
+  positionIdx: index("journal_position_idx").on(journalEntries.positionHistoryId),
+};
+
+export type JournalEntry = typeof journalEntries.$inferSelect;
+export type InsertJournalEntry = typeof journalEntries.$inferInsert;
+
+/**
+ * Journal insights - periodic AI-generated performance summaries
+ */
+export const journalInsights = mysqlTable("journal_insights", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tradovateAccountId: int("tradovateAccountId"), // null = all accounts
+  
+  // Insight period
+  periodType: mysqlEnum("periodType", ["daily", "weekly", "monthly", "quarterly", "yearly"]).notNull(),
+  periodStart: timestamp("periodStart").notNull(),
+  periodEnd: timestamp("periodEnd").notNull(),
+  
+  // Aggregated statistics
+  totalTrades: int("totalTrades").default(0),
+  winningTrades: int("winningTrades").default(0),
+  losingTrades: int("losingTrades").default(0),
+  breakEvenTrades: int("breakEvenTrades").default(0),
+  
+  // Performance metrics
+  winRate: varchar("winRate", { length: 8 }), // Percentage
+  totalPnl: varchar("totalPnl", { length: 32 }),
+  averagePnl: varchar("averagePnl", { length: 32 }),
+  averageWin: varchar("averageWin", { length: 32 }),
+  averageLoss: varchar("averageLoss", { length: 32 }),
+  largestWin: varchar("largestWin", { length: 32 }),
+  largestLoss: varchar("largestLoss", { length: 32 }),
+  profitFactor: varchar("profitFactor", { length: 16 }),
+  sharpeRatio: varchar("sharpeRatio", { length: 16 }),
+  
+  // Duration metrics
+  averageHoldTime: int("averageHoldTime"), // seconds
+  longestHoldTime: int("longestHoldTime"),
+  shortestHoldTime: int("shortestHoldTime"),
+  
+  // Symbol breakdown
+  symbolBreakdown: json("symbolBreakdown"), // { symbol: { trades, pnl, winRate } }
+  
+  // Strategy breakdown
+  strategyBreakdown: json("strategyBreakdown"), // { strategy: { trades, pnl, winRate } }
+  
+  // Time analysis
+  bestTradingHours: json("bestTradingHours"), // { hour: { trades, pnl } }
+  bestTradingDays: json("bestTradingDays"), // { dayOfWeek: { trades, pnl } }
+  
+  // AI insights
+  aiSummary: text("aiSummary"),
+  aiStrengths: json("aiStrengths"), // Array of strengths
+  aiWeaknesses: json("aiWeaknesses"), // Array of weaknesses
+  aiRecommendations: json("aiRecommendations"), // Array of recommendations
+  aiPatternsSeen: json("aiPatternsSeen"), // Recurring patterns
+  aiComparisonToPrevious: text("aiComparisonToPrevious"), // Comparison to previous period
+  aiGeneratedAt: timestamp("aiGeneratedAt"),
+  aiModel: varchar("aiModel", { length: 64 }),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const journalInsightsIndexes = {
+  userIdx: index("insights_user_idx").on(journalInsights.userId),
+  periodIdx: index("insights_period_idx").on(journalInsights.periodType, journalInsights.periodStart),
+};
+
+export type JournalInsight = typeof journalInsights.$inferSelect;
+export type InsertJournalInsight = typeof journalInsights.$inferInsert;
+
+/**
+ * WebSocket sync state - tracks real-time connection status
+ */
+export const websocketSyncState = mysqlTable("websocket_sync_state", {
+  id: int("id").autoincrement().primaryKey(),
+  tradovateAccountId: int("tradovateAccountId").notNull().unique(),
+  userId: int("userId").notNull(),
+  
+  // Connection state
+  connectionStatus: mysqlEnum("connectionStatus", ["connected", "disconnected", "connecting", "error"]).default("disconnected").notNull(),
+  lastConnectedAt: timestamp("lastConnectedAt"),
+  lastDisconnectedAt: timestamp("lastDisconnectedAt"),
+  disconnectReason: text("disconnectReason"),
+  
+  // Sync state
+  lastSyncRequestId: int("lastSyncRequestId"),
+  lastEventTimestamp: timestamp("lastEventTimestamp"),
+  lastOrderId: bigint("lastOrderId", { mode: "number" }),
+  lastFillId: bigint("lastFillId", { mode: "number" }),
+  
+  // Reconnection tracking
+  reconnectAttempts: int("reconnectAttempts").default(0),
+  nextReconnectAt: timestamp("nextReconnectAt"),
+  
+  // Health metrics
+  messagesReceived: int("messagesReceived").default(0),
+  messagesSinceLastHeartbeat: int("messagesSinceLastHeartbeat").default(0),
+  lastHeartbeatAt: timestamp("lastHeartbeatAt"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type WebsocketSyncState = typeof websocketSyncState.$inferSelect;
+export type InsertWebsocketSyncState = typeof websocketSyncState.$inferInsert;
+
+/**
+ * Trade sync queue - pending items to reconcile
+ */
+export const tradeSyncQueue = mysqlTable("trade_sync_queue", {
+  id: int("id").autoincrement().primaryKey(),
+  tradovateAccountId: int("tradovateAccountId").notNull(),
+  userId: int("userId").notNull(),
+  
+  // Item to sync
+  entityType: mysqlEnum("entityType", ["order", "fill", "position"]).notNull(),
+  entityId: bigint("entityId", { mode: "number" }).notNull(),
+  
+  // Sync status
+  status: mysqlEnum("status", ["pending", "processing", "completed", "failed"]).default("pending").notNull(),
+  attempts: int("attempts").default(0),
+  lastAttemptAt: timestamp("lastAttemptAt"),
+  errorMessage: text("errorMessage"),
+  
+  // Raw data from Tradovate
+  rawData: json("rawData"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const tradeSyncQueueIndexes = {
+  statusIdx: index("sync_queue_status_idx").on(tradeSyncQueue.status),
+  accountIdx: index("sync_queue_account_idx").on(tradeSyncQueue.tradovateAccountId),
+};
+
+export type TradeSyncQueue = typeof tradeSyncQueue.$inferSelect;
+export type InsertTradeSyncQueue = typeof tradeSyncQueue.$inferInsert;
+
+
+// ============================================================================
+// Risk Management Tables
+// ============================================================================
+
+/**
+ * Risk settings per Tradovate account
+ */
+export const riskSettings = mysqlTable("risk_settings", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tradovateAccountId: int("tradovateAccountId").notNull().unique(),
+  
+  // Risk limits - using decimal type to match database DECIMAL(15,2)
+  dailyLossLimit: decimal("dailyLossLimit", { precision: 15, scale: 2 }),
+  maxDrawdown: decimal("maxDrawdown", { precision: 15, scale: 2 }),
+  maxPositionSize: int("maxPositionSize"),
+  
+  // Kill switch
+  killSwitchActive: boolean("killSwitchActive").default(false).notNull(),
+  killSwitchReason: varchar("killSwitchReason", { length: 255 }),
+  killSwitchActivatedAt: timestamp("killSwitchActivatedAt"),
+  
+  // Peak balance tracking for drawdown calculation
+  peakBalance: decimal("peakBalance", { precision: 15, scale: 2 }),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  userIdx: index("risk_settings_user_idx").on(table.userId),
+}));
+
+export type RiskSettings = typeof riskSettings.$inferSelect;
+export type InsertRiskSettings = typeof riskSettings.$inferInsert;
+
+/**
+ * Daily performance tracking per account
+ */
+export const dailyPerformance = mysqlTable("daily_performance", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tradovateAccountId: int("tradovateAccountId").notNull(),
+  tradeDate: varchar("tradeDate", { length: 10 }).notNull(), // YYYY-MM-DD format
+  
+  // Balance tracking
+  startingBalance: varchar("startingBalance", { length: 50 }),
+  endingBalance: varchar("endingBalance", { length: 50 }),
+  
+  // P&L tracking
+  realizedPnl: varchar("realizedPnl", { length: 50 }).default("0").notNull(),
+  unrealizedPnl: varchar("unrealizedPnl", { length: 50 }).default("0").notNull(),
+  totalPnl: varchar("totalPnl", { length: 50 }).default("0").notNull(),
+  
+  // Trade statistics
+  tradesExecuted: int("tradesExecuted").default(0).notNull(),
+  winningTrades: int("winningTrades").default(0).notNull(),
+  losingTrades: int("losingTrades").default(0).notNull(),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  accountDateIdx: index("daily_perf_account_date_idx").on(table.tradovateAccountId, table.tradeDate),
+  userIdx: index("daily_perf_user_idx").on(table.userId),
+}));
+
+export type DailyPerformance = typeof dailyPerformance.$inferSelect;
+export type InsertDailyPerformance = typeof dailyPerformance.$inferInsert;
