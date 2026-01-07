@@ -1,6 +1,43 @@
 import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, boolean, json, bigint, index, decimal } from "drizzle-orm/mysql-core";
 
 /**
+ * Risk Management Settings per Tradovate Account
+ * Controls kill switch, position limits, and drawdown protection
+ */
+export const riskSettings = mysqlTable("risk_settings", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tradovateAccountId: int("tradovateAccountId").notNull(),
+  
+  // Daily loss protection
+  dailyLossLimit: decimal("dailyLossLimit", { precision: 10, scale: 2 }),
+  
+  // Maximum drawdown from peak
+  maxDrawdown: decimal("maxDrawdown", { precision: 10, scale: 2 }),
+  
+  // Position size limits
+  maxPositionSize: int("maxPositionSize"),
+  
+  // Kill switch state
+  killSwitchActive: boolean("killSwitchActive").default(false).notNull(),
+  killSwitchReason: text("killSwitchReason"),
+  killSwitchActivatedAt: timestamp("killSwitchActivatedAt"),
+  
+  // Peak balance tracking for drawdown calculation
+  peakBalance: decimal("peakBalance", { precision: 12, scale: 2 }),
+  
+  // Timestamps
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => ({
+  // Unique constraint: one risk setting per user+account combo
+  userAccountIdx: index("user_account_idx").on(table.userId, table.tradovateAccountId),
+}));
+
+export type RiskSettings = typeof riskSettings.$inferSelect;
+export type InsertRiskSettings = typeof riskSettings.$inferInsert;
+
+/**
  * Core user table backing auth flow.
  */
 export const users = mysqlTable("users", {
