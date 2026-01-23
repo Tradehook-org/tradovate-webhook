@@ -137,7 +137,7 @@ export default function PineTestPartner() {
 
               <div className="flex flex-col sm:flex-row gap-4">
                 <a 
-                  href="https://pinetest.manus.space" 
+                  href="https://pinetest.tradehook.org" 
                   target="_blank" 
                   rel="noopener noreferrer"
                 >
@@ -335,7 +335,7 @@ export default function PineTestPartner() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a 
-                href="https://pinetest.manus.space" 
+                href="https://pinetest.tradehook.org" 
                 target="_blank" 
                 rel="noopener noreferrer"
               >
