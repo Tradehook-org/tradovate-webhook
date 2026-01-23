@@ -4,10 +4,9 @@ import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "path";
 import { defineConfig } from "vite";
-import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 
-
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime()];
+// Manus runtime plugin removed - using standard Vite plugins for tradehook.org
+const plugins = [react(), tailwindcss(), jsxLocPlugin()];
 
 export default defineConfig({
   plugins,
@@ -28,11 +27,15 @@ export default defineConfig({
   server: {
     host: true,
     allowedHosts: [
-      ".manuspre.computer",
-      ".manus.computer",
-      ".manus-asia.computer",
-      ".manuscomputer.ai",
-      ".manusvm.computer",
+      // Production domains
+      "tradehook.org",
+      ".tradehook.org",
+      "pinemart.tradehook.org",
+      "pinetest.tradehook.org",
+      // Railway deployment
+      ".railway.app",
+      ".up.railway.app",
+      // Development
       "localhost",
       "127.0.0.1",
     ],
