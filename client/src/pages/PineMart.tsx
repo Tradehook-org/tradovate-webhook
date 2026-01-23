@@ -111,7 +111,7 @@ export default function PineMart() {
               </a>
             </Link>
             <a 
-              href="https://pinemart.manus.space/" 
+              href="https://pinemart.tradehook.org/" 
               target="_blank" 
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-colors"
@@ -143,7 +143,7 @@ export default function PineMart() {
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a 
-              href="https://pinemart.manus.space/" 
+              href="https://pinemart.tradehook.org/" 
               target="_blank" 
               rel="noopener noreferrer"
             >
@@ -317,7 +317,7 @@ export default function PineMart() {
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a 
-              href="https://pinemart.manus.space/" 
+              href="https://pinemart.tradehook.org/" 
               target="_blank" 
               rel="noopener noreferrer"
             >
