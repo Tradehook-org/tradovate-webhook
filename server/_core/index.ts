@@ -98,6 +98,9 @@ async function startServer() {
   
   const app = express();
   const server = createServer(app);
+  // Stripe webhook MUST be before express.json() to get raw body for signature verification
+  app.post("/api/stripe/webhook", express.raw({ type: 'application/json' }), handleStripeWebhook);
+
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
@@ -213,8 +216,6 @@ async function startServer() {
   app.use('/api/', apiLimiter);
   app.use('/api/auth/', authLimiter);
 
-  // Stripe webhook (needs raw body for signature verification)
-  app.post("/api/stripe/webhook", express.raw({ type: 'application/json' }), handleStripeWebhook);
   
   // Health check endpoints (no rate limiting)
   app.get("/api/health", healthCheckHandler);      // Full health check
